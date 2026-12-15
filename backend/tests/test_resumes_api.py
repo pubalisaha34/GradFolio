@@ -191,3 +191,17 @@ def test_uploads_fall_back_to_local_disk_when_minio_is_down(tmp_path):
     assert storage.load("resumes/1/v1.pdf") == b"%PDF-1.7"
     storage.delete("resumes/1/v1.pdf")
     assert not (tmp_path / "resumes/1/v1.pdf").exists()
+
+
+def test_new_tech_used_in_several_projects_is_created_once(client, users):
+    """A skill that is only in project tech stacks (not the skills list) must not be created twice."""
+    headers = login(client, "student@test.dev")
+    uploaded = _upload(client, headers).json()
+    payload = _verified_payload(uploaded["parsed_data"])
+    payload["skills"] = ["Python"]
+    payload["projects"] = [
+        {"title": "Game engine", "description": None, "tech_stack": "Rust, WebGPU"},
+        {"title": "CLI tool", "description": None, "tech_stack": "Rust, Clap"},
+    ]
+    response = client.put(f"/api/students/me/resumes/{uploaded['resume_id']}/verify", headers=headers, json=payload)
+    assert response.status_code == 200, response.text
