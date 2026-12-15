@@ -25,7 +25,7 @@ gradfolio/
 │       ├── app/        pages: /login, /register, /student, /student/profile, /student/resume, /recruiter, /placement-cell, /admin
 │       ├── components/ shared UI (sidebar shell, score ring) and shadcn/ui components in components/ui
 │       └── lib/        API client, login state (useAuth), data loading hook
-└── docker-compose.yml  runs PostgreSQL, MinIO (file storage), the backend and the frontend together
+└── docker-compose.yml  runs PostgreSQL, the backend and the frontend together (MinIO optional)
 ```
 
 ## What works in this version
@@ -60,7 +60,6 @@ Then open:
 
 - **Web app:** http://localhost:3000
 - **API documentation (try every endpoint):** http://localhost:8000/docs
-- **MinIO console (uploaded resume files):** http://localhost:9001 (user `gradfolio`, password `gradfolio-secret`)
 
 Demo accounts (password for all: `Password123`):
 
@@ -71,7 +70,17 @@ Demo accounts (password for all: `Password123`):
 | `tpo@gradfolio.dev` | Placement cell |
 | `admin@gradfolio.dev` | Administrator |
 
-Stop with `Ctrl+C`, or `docker compose down`. Add `-v` to also delete the database.
+Stop with `Ctrl+C`, or `docker compose down`. Add `-v` to also delete the database and uploaded files.
+
+Uploaded resume PDFs are kept in a Docker volume (`resumefiles`). To store them in MinIO, an
+S3-compatible object store, start it as well:
+
+```bash
+STORAGE_BACKEND=minio docker compose --profile minio up -d --build
+```
+
+MinIO's console is then at http://localhost:9001 (user `gradfolio`, password `gradfolio-secret`).
+If MinIO is not running, uploads are saved to the volume instead, so they never fail because of it.
 
 ### In GitHub Codespaces
 
@@ -168,7 +177,7 @@ project guide. The code is in `backend/app/resume/`, one file per step:
 | Step | File | What it does |
 | --- | --- | --- |
 | 3.1 Validate | `extract.py` | Only PDFs, up to `MAX_RESUME_SIZE_MB` (5) and `MAX_RESUME_PAGES` (4), not password-protected, and with real text (scanned images are rejected with a clear message) |
-| 3.2 Store | `app/services/storage.py` | Saves the PDF as a new version, either on disk (`local`) or in MinIO/S3 (`minio`). The database keeps only the file key |
+| 3.2 Store | `app/services/storage.py` | Saves the PDF as a new version, either on disk (`local`) or in MinIO/S3 (`minio`, falling back to disk if MinIO is down). The database keeps only the file key |
 | 3.3 Extract | `extract.py` | PyMuPDF reads every line with its font, size, boldness and position; also counts fonts, images, pages and detects two-column layouts |
 | 3.4 Sections | `sections.py` | Finds headings such as Education, Skills, Projects, Experience (a list of common wordings; style raises the confidence) |
 | 3.5 Entities | `entities.py` | Regular expressions for e-mail, phone, links, dates and CGPA; spaCy's named-entity recogniser for names, colleges and companies |

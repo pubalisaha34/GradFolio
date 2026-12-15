@@ -9,19 +9,24 @@ The rest of the code only ever calls three functions on a storage object:
 Two storage classes implement these, so the code does not care where files live:
 
 - `LocalStorage`  keeps files in a folder on disk. Good for development and tests.
-- `MinioStorage`  keeps files in MinIO, an S3-compatible object store. Docker Compose
-  starts MinIO for you. The same class works with AWS S3 by changing the endpoint.
+- `MinioStorage`  keeps files in MinIO, an S3-compatible object store (optional in
+  Docker Compose). The same class works with AWS S3 by changing the endpoint.
+  When STORAGE_BACKEND is "minio", it is wrapped in `FallbackStorage`, so uploads
+  still work on local disk if MinIO is not running.
 
 Which one is used is decided by the STORAGE_BACKEND setting (see app/core/config.py).
 The database only stores the key (`resumes.file_key`), never the PDF itself.
 """
 
 import io
+import logging
 from functools import lru_cache
 from pathlib import Path
 from typing import Protocol
 
 from app.core.config import get_settings
+
+log = logging.getLogger(__name__)
 
 
 class Storage(Protocol):
@@ -64,9 +69,18 @@ class MinioStorage:
 
     def __init__(self, endpoint: str, access_key: str, secret_key: str, bucket: str, secure: bool) -> None:
         # Imported here so the `minio` package is only needed when this backend is used.
+        import urllib3
         from minio import Minio
 
-        self.client = Minio(endpoint, access_key=access_key, secret_key=secret_key, secure=secure)
+        # Short time-outs and one retry, so an unreachable MinIO fails fast and
+        # FallbackStorage can switch to local disk without the student waiting.
+        http_client = urllib3.PoolManager(
+            timeout=urllib3.Timeout(connect=3, read=30),
+            retries=urllib3.Retry(total=1, backoff_factor=0.2, status_forcelist=[500, 502, 503, 504]),
+        )
+        self.client = Minio(
+            endpoint, access_key=access_key, secret_key=secret_key, secure=secure, http_client=http_client
+        )
         self.bucket = bucket
         self._bucket_checked = False
 
@@ -92,18 +106,52 @@ class MinioStorage:
         self.client.remove_object(self.bucket, key)
 
 
+class FallbackStorage:
+    """Use MinIO, but keep working on local disk whenever MinIO cannot be reached.
+
+    Uploads must never fail just because the file server is down or was not started,
+    so every save that MinIO refuses goes to the local folder instead (with a warning
+    in the backend log). Loading looks in MinIO first, then in the local folder.
+    """
+
+    def __init__(self, primary: Storage, backup: LocalStorage) -> None:
+        self.primary = primary
+        self.backup = backup
+
+    def save(self, key: str, data: bytes, content_type: str = "application/pdf") -> None:
+        try:
+            self.primary.save(key, data, content_type)
+        except Exception as error:  # connection refused, unknown host, timeout, ...
+            log.warning("MinIO unavailable (%s); saving %s on local disk instead", error, key)
+            self.backup.save(key, data, content_type)
+
+    def load(self, key: str) -> bytes:
+        try:
+            return self.primary.load(key)
+        except Exception:
+            return self.backup.load(key)
+
+    def delete(self, key: str) -> None:
+        for storage in (self.primary, self.backup):
+            try:
+                storage.delete(key)
+            except Exception:
+                pass
+
+
 @lru_cache
 def get_storage() -> Storage:
     """The storage chosen in the settings. Used as a FastAPI dependency, so tests can swap it."""
     settings = get_settings()
     if settings.storage_backend == "minio":
-        return MinioStorage(
+        minio = MinioStorage(
             settings.minio_endpoint,
             settings.minio_access_key,
             settings.minio_secret_key,
             settings.minio_bucket,
             settings.minio_secure,
         )
+        return FallbackStorage(minio, LocalStorage(settings.local_storage_dir))
     if settings.storage_backend == "local":
         return LocalStorage(settings.local_storage_dir)
     raise ValueError(f"Unknown STORAGE_BACKEND: {settings.storage_backend!r} (use 'local' or 'minio')")
