@@ -22,7 +22,6 @@ from app.models import (
     InterviewRound,
     Job,
     JobStatus,
-    Notification,
     Offer,
     OfferStatus,
     RecruiterProfile,
@@ -51,6 +50,12 @@ from app.schemas.recruiter import (
     StatusUpdate,
 )
 from app.services.eligibility import check_eligibility
+from app.services.notifications import (
+    notify_interview_scheduled,
+    notify_offer_made,
+    notify_round_result,
+    notify_status_changed,
+)
 from app.services.placement import check_drive_eligibility, eligibility_summary
 from app.services.ranking import match_for, rank_scores, required_matched, score_parts, skill_names
 from app.services.resumes import latest_analysis
@@ -65,14 +70,6 @@ RECRUITER_STATUSES = {
     ApplicationStatus.SELECTED,
     ApplicationStatus.REJECTED,
 }
-
-STATUS_MESSAGES = {
-    ApplicationStatus.SHORTLISTED: "You have been shortlisted for {job} at {company}.",
-    ApplicationStatus.INTERVIEWING: "Your interviews for {job} at {company} have started.",
-    ApplicationStatus.SELECTED: "Congratulations! You have been selected for {job} at {company}.",
-    ApplicationStatus.REJECTED: "Your application for {job} at {company} was not taken forward.",
-}
-
 
 # --- Helpers ------------------------------------------------------------------
 
@@ -126,11 +123,6 @@ def _job_eligibility(job: Job) -> str:
 
 def _required_skill_count(job: Job) -> int:
     return sum(1 for r in job.requirements if r.requirement_type == RequirementType.REQUIRED)
-
-
-def _notify(db: Session, application: Application, message: str) -> None:
-    """Tell the student about a change (FR-X6). Shown on the student's notifications."""
-    db.add(Notification(user_id=application.student.user_id, type="application_status", message=message))
 
 
 def _round_results(db: Session, application_id: int) -> list[RoundResultOut]:
@@ -430,9 +422,7 @@ def set_status(
 
     if application.status != data.status:
         application.status = data.status
-        template = STATUS_MESSAGES.get(data.status)
-        if template:
-            _notify(db, application, template.format(job=application.job.title, company=application.job.company.name))
+        notify_status_changed(db, application)
         db.commit()
     return get_applicant(application_id, recruiter, db)
 
@@ -482,8 +472,14 @@ def update_round(
     db: Session = Depends(get_db),
 ):
     interview_round = _own_round(db, recruiter, round_id)
+    old_time = interview_round.scheduled_at
     for field, value in data.model_dump().items():
         setattr(interview_round, field, value)
+    if interview_round.scheduled_at is not None and interview_round.scheduled_at != old_time:
+        # Everyone already in the round is told the new date and time.
+        for application in interview_round.applications:
+            if application.status != ApplicationStatus.WITHDRAWN:
+                notify_interview_scheduled(db, application, interview_round)
     db.commit()
     return _round_out(db, interview_round)
 
@@ -533,17 +529,11 @@ def set_round_result(
         )
         if application.status == ApplicationStatus.SHORTLISTED:
             application.status = ApplicationStatus.INTERVIEWING
-        when = f" on {interview_round.scheduled_at:%d %b %Y, %H:%M}" if interview_round.scheduled_at else ""
-        _notify(
-            db,
-            application,
-            f"{interview_round.name} for {application.job.title} at {application.job.company.name}{when}.",
-        )
+        notify_interview_scheduled(db, application, interview_round)
     elif existing.result != data.result:
         db.execute(update(application_round).where(key).values(result=data.result))
         if data.result in (RoundResult.PASSED, RoundResult.FAILED):
-            outcome = "cleared" if data.result == RoundResult.PASSED else "did not clear"
-            _notify(db, application, f"You {outcome} {interview_round.name} for {application.job.title}.")
+            notify_round_result(db, application, interview_round, passed=data.result == RoundResult.PASSED)
     db.commit()
     return _round_out(db, interview_round)
 
@@ -600,9 +590,8 @@ def make_offer(
 
     offer = Offer(application=application, ctc_lpa=data.ctc_lpa, joining_date=data.joining_date)
     application.status = ApplicationStatus.SELECTED
-    ctc = f" ({data.ctc_lpa} LPA)" if data.ctc_lpa is not None else ""
-    _notify(db, application, f"You have an offer for {application.job.title} at {application.job.company.name}{ctc}.")
     db.add(offer)
+    notify_offer_made(db, offer)
     db.commit()
     db.refresh(offer)
     return _offer_out(offer)
