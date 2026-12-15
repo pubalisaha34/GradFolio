@@ -1,0 +1,36 @@
+# Checks that the online-hosting image (deploy/Dockerfile) builds and really starts:
+# migrations, demo data, the API and the web app, against a throwaway PostgreSQL.
+name: Deploy image
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build -f deploy/Dockerfile -t gradfolio-deploy .
+      - name: Start PostgreSQL and the app (512 MB, like the free plan)
+        run: |
+          docker network create gf
+          docker run -d --name db --network gf -e POSTGRES_USER=u -e POSTGRES_PASSWORD=p -e POSTGRES_DB=d postgres:16-alpine
+          sleep 8
+          docker run -d --name app --network gf --memory 512m -p 10000:10000 \
+            -e DATABASE_URL=postgres://u:p@db:5432/d \
+            -e JWT_SECRET_KEY="$(openssl rand -base64 48)" \
+            -e SEMANTIC_BACKEND=lexical \
+            gradfolio-deploy
+      - name: Check the health endpoints, the web app and a demo login
+        run: |
+          for i in $(seq 1 30); do curl -fs localhost:10000/api/health && break; sleep 3; done
+          curl -fs localhost:10000/api/health/db
+          curl -fs -o /dev/null localhost:10000/login
+          curl -fs -X POST localhost:10000/api/auth/login \
+            -d 'username=student@gradfolio.dev&password=Password123' | grep -q access_token
+      - name: Show the app's log
+        if: always()
+        run: docker logs app

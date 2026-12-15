@@ -55,6 +55,11 @@ parsing and indicative scoring.
 | Notifications | In-app notifications for every role: a bell with the unread count in the sidebar and a Notifications page (mark read or unread, mark all as read, delete). See [Notifications](#notifications) |
 | Not built yet | OCR for scanned resumes; email and push notifications |
 
+## Putting it online
+
+To get a permanent public link for free (Render + Neon, no installs on your computer), follow
+[DEPLOY.md](DEPLOY.md).
+
 ## Running it with Docker (easiest)
 
 You need [Docker Desktop](https://www.docker.com/products/docker-desktop/).

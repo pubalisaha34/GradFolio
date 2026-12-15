@@ -21,6 +21,7 @@ from app.models.enums import (
 )
 from app.models.job import Job, JobMatchResult, JobRequirement, job_department
 from app.models.resume import Resume, ResumeAnalysis
+from app.models.stored_file import StoredFile
 from app.models.student import Certification, Experience, Project, StudentProfile
 from app.models.user import Notification, User
 
@@ -53,6 +54,7 @@ __all__ = [
     "Role",
     "RoundResult",
     "Skill",
+    "StoredFile",
     "StudentProfile",
     "User",
     "application_round",
