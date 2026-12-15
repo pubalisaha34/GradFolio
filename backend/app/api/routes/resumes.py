@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_student
 from app.core.config import get_settings
 from app.db.session import get_db
+from app.domains.service import save_assessment
 from app.models import ParseStatus, Resume, StudentProfile
 from app.resume.extract import ResumeValidationError, validate_upload
 from app.resume.parser import parse_resume
@@ -136,6 +137,9 @@ def verify_resume(
     resume.parsed_data = {**(resume.parsed_data or {}), "verified": data.model_dump(mode="json")}
     resume.parse_status = ParseStatus.VERIFIED
     analyse_resume(resume, data)
+    db.flush()
+    # Module 5: the profile changed, so save a new domain readiness snapshot.
+    save_assessment(db, student)
     db.commit()
     db.refresh(resume)
     return VerifyResult(resume=resume_detail(resume), changes=changes)

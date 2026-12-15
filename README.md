@@ -13,6 +13,7 @@ gradfolio/
 │   │   ├── api/        routes (auth, students, admin) and shared dependencies (login, role checks)
 │   │   ├── core/       settings, password hashing, JWT
 │   │   ├── db/         database engine, session, base model class
+│   │   ├── domains/    domain readiness: the nine competency frameworks (JSON) and the scoring engine
 │   │   ├── models/     one table per entity in the ER design (project guide, section 11)
 │   │   ├── resume/     resume intelligence: PDF reading, section detection, field extraction, scoring
 │   │   ├── schemas/    request / response shapes (Pydantic)
@@ -22,7 +23,7 @@ gradfolio/
 │   └── tests/          pytest tests; tests/samples/ has sample resume PDFs
 ├── frontend/           Next.js + Tailwind CSS + shadcn/ui (the web app)
 │   └── src/
-│       ├── app/        pages: /login, /register, /student, /student/profile, /student/resume, /recruiter, /placement-cell, /admin
+│       ├── app/        pages: /login, /register, /student, /student/profile, /student/resume, /student/readiness, /recruiter, /placement-cell, /admin
 │       ├── components/ shared UI (sidebar shell, score ring) and shadcn/ui components in components/ui
 │       └── lib/        API client, login state (useAuth), data loading hook
 └── docker-compose.yml  runs PostgreSQL, the backend and the frontend together (MinIO optional)
@@ -43,9 +44,10 @@ parsing and indicative scoring.
 | Resume upload and parsing | Upload a PDF (checked for type, size, pages and a text layer), stored as a new version; PyMuPDF + spaCy + rules extract contact details, education, skills, projects, experience, certifications and achievements. See [Resume module](#resume-module) |
 | Review screen | `/student/resume` (mockup 2): edit what was extracted, with a confidence badge per field, then save it to the profile |
 | Resume scores | Indicative Resume Quality Score and ATS-style score, with a pass/fix list and suggestions. Weights are configurable |
+| Domain readiness | Indicative readiness for nine career domains from documented evidence, with per-competency evidence, strengths, gaps and next steps (`/student/readiness`, top domains on the dashboard). Frameworks are configurable. See [Domain readiness module](#domain-readiness-module) |
 | Placement cell | List of registered students |
 | Admin | List of users; create accounts of any role through the API |
-| Not built yet | Domain readiness, job matching and ranking, recruiter job posting, drives, interviews, offers, reports, OCR for scanned resumes. The dashboard shows empty states for these |
+| Not built yet | Job matching and ranking, recruiter job posting, drives, interviews, offers, reports, OCR for scanned resumes. The dashboard shows empty states for these |
 
 ## Running it with Docker (easiest)
 
@@ -166,6 +168,10 @@ All routes are under `/api`. The full, interactive list is at http://localhost:8
 | `GET /students/me/resumes/{id}` | student | What the parser extracted, with confidence values, and the latest scores |
 | `GET /students/me/resumes/{id}/file` | student | The original PDF |
 | `PUT /students/me/resumes/{id}/verify` | student | Send the corrected data: it is added to the profile and the resume is scored |
+| `GET /domains` | logged in | The nine domain frameworks, weights and evidence points in use |
+| `GET /students/me/domain-readiness` | student | Readiness for every domain from the current profile (nothing saved) |
+| `POST /students/me/domain-readiness` | student | The same, saved as a snapshot (one row per domain) |
+| `GET /students/me/domain-readiness/history` | student | Saved snapshots, newest first |
 | `GET /students` | placement cell, admin | All students |
 | `GET`, `POST /admin/users` | admin | List or create user accounts |
 
@@ -204,6 +210,46 @@ where bullets and right-aligned dates are separate pieces of text. Recreate them
 **Known limits.** Scanned resumes need OCR (future scope). Unusual layouts, tables and heading
 names that are not in the list can put text in the wrong section; that is why the student
 reviews every field before anything is saved or scored.
+
+## Domain readiness module
+
+Module 5 (report section 4.8) scores how much **documented evidence** a student's profile and
+verified resume hold for each of nine career domains: Software Engineering, Data Science,
+Artificial Intelligence and Machine Learning, Cybersecurity, Cloud Computing, DevOps, Web
+Development, Business Analytics and Embedded Systems. The code is in `backend/app/domains/`:
+
+| File | What it does |
+| --- | --- |
+| `frameworks.json` | The nine frameworks: each domain's competency categories, their weights (adding up to 1), and the skills and keywords that count as evidence |
+| `engine.py` | The scoring rules. No database code, so it is easy to test |
+| `evidence.py` | Collects evidence from the profile (skills, projects, experience, certifications, achievements) and internship descriptions from the newest verified resume |
+| `service.py` | Copies the config into the `domains` and `domain_competencies` tables and saves results in `domain_assessments` |
+
+**How a score is worked out.** For each competency, every piece of evidence that mentions one
+of its skills or keywords earns points: a listed skill 1 (once per competency), each project 2,
+each internship or experience entry 3, each certification 2, each achievement 1. The points are
+capped at a saturation value (6), giving an evidence score `e = min(1, points / 6)`. The domain
+score is `100 x sum(weight x e)`. Competencies with `e` of at least 0.67 are shown as strengths,
+those below 0.34 as gaps, and the next steps come from the competencies where more evidence
+would raise the score most. The worked example in the report (52.5 for Software Engineering)
+is a test in `backend/tests/test_domain_engine.py`.
+
+**About the scores.** Readiness scores are indicative platform indicators based only on the
+evidence documented in the profile and resume. They are **not** a measure of a student's
+actual competence: a student may be highly skilled in something they have not written down.
+The API returns this disclaimer with every result and the readiness page shows it at the top.
+
+**When results are saved.** Looking at the page computes readiness live. A snapshot (one row
+per domain in `domain_assessments`, with the framework version) is saved when a resume is
+verified and when the student presses **Save snapshot**, so the history shows progress.
+
+**Changing the frameworks.** Edit `backend/app/domains/frameworks.json`, or copy it and point
+`DOMAIN_FRAMEWORKS_PATH` at your copy. Change `version` whenever you change a weight or a list,
+so saved results show which framework produced them. Weights of a domain must add up to 1;
+the backend refuses to start scoring with a clear error otherwise. `sources` limits where a
+competency's evidence may come from (for example "Cloud certifications" only counts
+certifications). Restart the backend, then run `python -m scripts.seed` to update the
+`domains` tables (it is safe to run again; existing demo data is left alone).
 
 ## Security notes
 

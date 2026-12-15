@@ -52,6 +52,11 @@ class Settings(BaseSettings):
     # default file that ships with the code (app/resume/scoring_weights.json).
     scoring_weights_path: str = ""
 
+    # --- Domain readiness (module 5) ---------------------------------------
+    # JSON file with the nine domain competency frameworks. Empty means the
+    # default file that ships with the code (app/domains/frameworks.json).
+    domain_frameworks_path: str = ""
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
