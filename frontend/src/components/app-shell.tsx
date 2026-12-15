@@ -33,6 +33,8 @@ import {
 
 import type { Role } from "@/lib/api";
 import { DASHBOARD_PATH, ROLE_LABEL, useAuth } from "@/lib/auth";
+import { NotificationBell, UnreadBadge } from "@/components/notifications/notification-bell";
+import { notificationsPath, useUnreadCount } from "@/lib/notifications";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -51,7 +53,7 @@ const NAV_ITEMS: Record<Role, NavItem[]> = {
     { label: "Domain readiness", href: "/student/readiness", icon: Target },
     { label: "Jobs and matches", href: "/student/jobs", icon: Briefcase },
     { label: "Applications", href: "/student/applications", icon: ClipboardList },
-    { label: "Notifications", href: "#", icon: Bell, comingSoon: true },
+    { label: "Notifications", href: "/student/notifications", icon: Bell },
   ],
   recruiter: [
     { label: "Overview", href: "/recruiter", icon: LayoutDashboard },
@@ -60,6 +62,7 @@ const NAV_ITEMS: Record<Role, NavItem[]> = {
     { label: "Applicants", href: "/recruiter/applicants", icon: Users },
     { label: "Interviews", href: "/recruiter/interviews", icon: CalendarClock },
     { label: "Offers", href: "/recruiter/offers", icon: Handshake },
+    { label: "Notifications", href: "/recruiter/notifications", icon: Bell },
   ],
   placement_cell: [
     { label: "Dashboard", href: "/placement-cell", icon: LayoutDashboard },
@@ -68,10 +71,12 @@ const NAV_ITEMS: Record<Role, NavItem[]> = {
     { label: "Placement drives", href: "/placement-cell/drives", icon: Megaphone },
     { label: "Applications", href: "/placement-cell/applications", icon: ClipboardList },
     { label: "Reports", href: "/placement-cell/reports", icon: BarChart3 },
+    { label: "Notifications", href: "/placement-cell/notifications", icon: Bell },
   ],
   admin: [
     { label: "Users", href: "/admin", icon: Users },
     { label: "Departments", href: "/admin/departments", icon: Landmark },
+    { label: "Notifications", href: "/admin/notifications", icon: Bell },
   ],
 };
 
@@ -92,9 +97,18 @@ export function AppShell({
   role: Role;
   children: React.ReactNode;
 }) {
-  const { user, loading, logout } = useAuth();
+  const { user, loading } = useAuth();
+
+  if (loading || !user || user.role !== role) {
+    return <RouteGuard role={role} />;
+  }
+  return <Shell role={role}>{children}</Shell>;
+}
+
+/** Sends visitors who may not see this section elsewhere, and shows "Loading…" meanwhile. */
+function RouteGuard({ role }: { role: Role }) {
+  const { user, loading } = useAuth();
   const router = useRouter();
-  const pathname = usePathname();
 
   // Route guard: runs whenever the login state changes.
   useEffect(() => {
@@ -103,11 +117,18 @@ export function AppShell({
     else if (user.role !== role) router.replace(DASHBOARD_PATH[user.role]);
   }, [loading, user, role, router]);
 
-  if (loading || !user || user.role !== role) {
-    return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Loading…</div>;
-  }
+  return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Loading…</div>;
+}
 
-  const name = user.display_name;
+/** The sidebar and page, for a logged-in user of the right role. */
+function Shell({ role, children }: { role: Role; children: React.ReactNode }) {
+  const { user, logout } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
+  // Only polled once the user is known to be logged in with the right role.
+  const unread = useUnreadCount();
+
+  const name = user!.display_name;
 
   return (
     <div className="flex min-h-screen">
@@ -116,7 +137,8 @@ export function AppShell({
           <div className="flex size-10 items-center justify-center rounded-lg bg-brand text-lg font-bold text-sidebar">
             G
           </div>
-          <span className="text-xl font-semibold text-white">GradFolio</span>
+          <span className="flex-1 text-xl font-semibold text-white">GradFolio</span>
+          <NotificationBell role={role} count={unread} />
         </div>
 
         <p className="mt-8 px-2 text-xs font-semibold tracking-wider text-sidebar-muted uppercase">
@@ -148,7 +170,8 @@ export function AppShell({
                 )}
               >
                 <Icon className="size-4" />
-                {item.label}
+                <span className="flex-1">{item.label}</span>
+                {item.href === notificationsPath(role) && <UnreadBadge count={unread} />}
               </Link>
             );
           })}

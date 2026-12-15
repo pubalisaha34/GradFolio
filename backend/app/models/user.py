@@ -2,7 +2,7 @@
 
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, ForeignKey, String, Text
+from sqlalchemy import Boolean, ForeignKey, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin
@@ -43,12 +43,23 @@ class User(TimestampMixin, Base):
 
 
 class Notification(TimestampMixin, Base):
+    """An in-app message for one user (the bell in the app shell).
+
+    Created by app/services/notifications.py when something happens that the user
+    should know about. `type` says which event it was (see NotificationType) and
+    `link` is the page in the web app that the notification opens.
+    """
+
     __tablename__ = "notifications"
+    # The bell asks "how many unread notifications does this user have?" on every page.
+    __table_args__ = (Index("ix_notifications_user_id_is_read", "user_id", "is_read"),)
 
     notification_id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.user_id", ondelete="CASCADE"), index=True)
-    type: Mapped[str] = mapped_column(String(50))  # e.g. "application_status"
+    type: Mapped[str] = mapped_column(String(50))  # a NotificationType value, e.g. "shortlisted"
+    title: Mapped[str | None] = mapped_column(String(200))  # short headline, e.g. "You were shortlisted"
     message: Mapped[str] = mapped_column(Text)
+    link: Mapped[str | None] = mapped_column(String(300))  # web app path, e.g. "/student/applications"
     is_read: Mapped[bool] = mapped_column(Boolean, default=False)
 
     user: Mapped[User] = relationship(back_populates="notifications")

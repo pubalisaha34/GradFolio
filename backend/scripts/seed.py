@@ -40,6 +40,7 @@ from app.models import (
 from app.schemas.job import JobIn
 from app.services.jobs import apply_job_form
 from app.services.skills import get_or_create_skills
+from scripts.seed_notifications import seed_notifications_demo
 from scripts.seed_placement import seed_placement_demo
 
 DEMO_PASSWORD = "Password123"
@@ -152,3 +153,4 @@ def seed() -> None:
 if __name__ == "__main__":
     seed()
     seed_placement_demo()
+    seed_notifications_demo()

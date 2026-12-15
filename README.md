@@ -52,7 +52,8 @@ parsing and indicative scoring.
 | Recruiter | Company profile; ranked applicants per job with rank, percentile and a "why this score" panel (mockup 3); compare 2 to 4 applicants; shortlist or reject; interview rounds with results; selections and offers. See [Recruiter and placement cell](#recruiter-and-placement-cell) |
 | Placement cell | Season dashboard (mockup 4); student records with verification; companies and recruiter logins; placement drives with eligibility rules and attached jobs; monitoring of every application and offer; department-wise reports with CSV download |
 | Admin | Create accounts of any role, disable or re-enable them; add, rename and delete departments |
-| Not built yet | OCR for scanned resumes |
+| Notifications | In-app notifications for every role: a bell with the unread count in the sidebar and a Notifications page (mark read or unread, mark all as read, delete). See [Notifications](#notifications) |
+| Not built yet | OCR for scanned resumes; email and push notifications |
 
 ## Running it with Docker (easiest)
 
@@ -214,6 +215,9 @@ All routes are under `/api`. The full, interactive list is at http://localhost:8
 | `GET /placement/reports/departments`, `.csv`; `/placement/reports/offers.csv` | placement cell | Department-wise report; CSV downloads |
 | `GET`, `POST /admin/users`; `PUT /admin/users/{id}` | admin | List, create, disable or re-enable accounts |
 | `GET`, `POST /admin/departments`; `PUT`, `DELETE /admin/departments/{id}` | admin | Departments |
+| `GET /notifications` | any role | Own notifications, newest first (`unread_only`, `limit`, `offset`), with the unread count |
+| `GET /notifications/unread-count` | any role | The number on the bell |
+| `POST /notifications/{id}/read`, `/unread`; `POST /notifications/read-all`; `DELETE /notifications/{id}` | any role | Mark read or unread, mark all as read, delete (own notifications only) |
 
 ## Resume module
 
@@ -351,6 +355,43 @@ CTC figures in reports use each placed student's best offer.
 **Privacy.** A recruiter only ever sees their own company's jobs, applicants, rounds and offers;
 anything else answers "not found". Students are notified when they are shortlisted, added to a
 round, get a result, are selected or rejected, and when an offer is recorded.
+
+## Notifications
+
+In-app notifications tell each user what changed without them having to look. The bell at the
+top of the sidebar shows the unread count (refreshed every 30 seconds, when the window gets focus,
+and at once after a change on the Notifications page). Clicking a notification marks it read and
+opens the page it is about.
+
+| Event | Who is notified |
+| --- | --- |
+| A student applies | The student (confirmation) and the company's recruiters |
+| A student withdraws | The company's recruiters |
+| Shortlisted, moved to interviews, selected or rejected | The student |
+| Added to an interview round, or the round is rescheduled | The student, with the date and time |
+| A round result is recorded (cleared or not) | The student |
+| An offer is made | The student, and the placement cell |
+| A job is opened (posted as open, or a draft is opened) | Eligible students who have at least one of its key skills (or every eligible student if it lists no skills), and the placement cell |
+| A placement drive is opened (created as active, or a draft is made active) | Every student who meets the drive's rules |
+
+How it works: every event calls one function in `backend/app/services/notifications.py`, which
+adds rows to the `notifications` table in the same transaction as the change itself (so nothing is
+sent for a change that failed). Each row has a type, a short title, the message, a link inside the
+web app and a read flag. The "matching job" check is deliberately quick (eligibility gate plus
+skill overlap) rather than the full match score, because it runs for every student when a job
+is posted.
+
+**Access.** Every user only ever sees and changes their own notifications: the user comes from the
+login token, and another user's notification answers "not found".
+
+**Demo data.** `python -m scripts.seed` creates demo notifications from the demo applications and
+offers (only while the table is empty). Log in as `recruiter@gradfolio.dev`, `tpo@gradfolio.dev`
+or a demo student such as `priya@gradfolio.dev` to see them.
+
+**Future scope.** Email and push notifications (for example through an SMTP service and Web Push)
+would reuse the same events: each `notify_...` call would also hand the message to those channels,
+with a per-user setting for which ones they want. Real-time delivery over WebSockets or
+server-sent events could replace the 30-second polling.
 
 ## Security notes
 
