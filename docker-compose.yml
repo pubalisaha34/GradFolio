@@ -1,5 +1,5 @@
-# Runs the whole of GradFolio: PostgreSQL, MinIO (file storage for resume PDFs),
-# the FastAPI backend and the Next.js frontend.
+# Runs the whole of GradFolio: PostgreSQL, the FastAPI backend and the Next.js frontend.
+# Uploaded resume PDFs are kept in the "resumefiles" volume.
 #
 #   docker compose up --build                              # start everything
 #   docker compose exec backend python -m scripts.seed     # add demo accounts (once)
@@ -23,10 +23,14 @@ services:
       timeout: 3s
       retries: 10
 
-  # S3-compatible object storage for the uploaded resume PDFs.
-  # Its web console is at http://localhost:9001 (user gradfolio, password gradfolio-secret).
+  # OPTIONAL: MinIO, S3-compatible object storage for the resume PDFs. It only starts
+  # when you ask for it:
+  #   STORAGE_BACKEND=minio docker compose --profile minio up -d --build
+  # Its web console is then at http://localhost:9001 (user gradfolio, password gradfolio-secret).
+  # MinIO publishes its image on quay.io (it is no longer on Docker Hub).
   minio:
-    image: minio/minio:latest
+    image: quay.io/minio/minio:latest
+    profiles: ["minio"]
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: gradfolio
@@ -44,19 +48,21 @@ services:
       # Local development only. Use a long random secret anywhere else.
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-only-secret-change-me-in-production-0000}
       CORS_ORIGINS: http://localhost:3000
-      # Resume PDFs are stored in the MinIO service above (the bucket is created automatically).
-      STORAGE_BACKEND: minio
+      # Where resume PDFs go: "local" (the resumefiles volume, the default) or "minio".
+      # With "minio", uploads still fall back to the volume if MinIO is not running.
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
+      LOCAL_STORAGE_DIR: /app/storage
       MINIO_ENDPOINT: minio:9000
       MINIO_ACCESS_KEY: gradfolio
       MINIO_SECRET_KEY: gradfolio-secret
       MINIO_BUCKET: resumes
     ports:
       - "8000:8000"
+    volumes:
+      - resumefiles:/app/storage
     depends_on:
       db:
         condition: service_healthy
-      minio:
-        condition: service_started
 
   frontend:
     build:
@@ -72,3 +78,4 @@ services:
 volumes:
   pgdata:
   miniodata:
+  resumefiles:
