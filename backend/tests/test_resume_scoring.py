@@ -60,3 +60,20 @@ def test_weights_are_configurable(tmp_path):
     path = tmp_path / "weights.json"
     path.write_text(json.dumps(weights))
     assert load_weights(str(path))["ats"]["single_column"] == 10
+
+
+def test_complete_word_style_resume_gets_no_wrong_suggestions():
+    """Regression: a complete resume was told to add experience, education and action verbs."""
+    result = _score("word_style_resume.pdf")
+    checks = {c["id"]: c for c in result["quality_checks"] + result["ats_checks"]}
+    for check_id in ("experience", "education", "action_verbs", "project_detail", "projects", "standard_headings"):
+        assert checks[check_id]["passed"], checks[check_id]
+        assert checks[check_id]["suggestion"] is None
+    assert checks["action_verbs"]["value"] == 1.0
+    assert result["quality_score"] >= 90
+
+
+def test_suggestions_only_for_checks_that_are_not_met():
+    for sample in ("strong_single_column.pdf", "sparse_resume.pdf", "two_column.pdf", "word_style_resume.pdf"):
+        for check in (lambda r: r["quality_checks"] + r["ats_checks"])(_score(sample)):
+            assert (check["suggestion"] is None) == check["passed"], (sample, check)

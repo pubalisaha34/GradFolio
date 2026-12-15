@@ -27,6 +27,7 @@ from pathlib import Path
 
 from app.core.config import get_settings
 from app.resume.parser import EXPECTED_SECTIONS
+from app.resume.entities import skills_mentioned
 from app.resume.skills import category_of
 
 DEFAULT_WEIGHTS_FILE = Path(__file__).with_name("scoring_weights.json")
@@ -45,7 +46,10 @@ ACTION_VERBS = {
     "optimised", "optimized", "organised", "organized", "planned", "presented", "programmed", "published",
     "reduced", "refactored", "researched", "resolved", "scaled", "secured", "simplified", "solved",
     "streamlined", "tested", "trained", "won", "wrote", "added", "modelled", "modeled", "visualised",
-    "visualized", "prototyped", "spearheaded", "headed", "initiated", "ranked", "secured", "awarded",
+    "visualized", "prototyped", "spearheaded", "headed", "initiated", "ranked", "awarded", "validated",
+    "verified", "compared", "extended", "translated", "migrated", "monitored", "modelled", "threat-modelled",
+    "benchmarked", "orchestrated", "containerized", "containerised", "authored", "assisted", "supported",
+    "volunteered", "taught", "facilitated", "demonstrated", "drove", "owned", "shipped", "won", "qualified",
 }
 NUMBER = re.compile(r"\d")
 FIRST_PERSON = re.compile(r"\b(i|me|my|myself)\b", re.IGNORECASE)
@@ -170,12 +174,17 @@ def quality_checks(verified: dict, parsed: dict, weights: dict) -> list[Check]:
                         None if len(projects) >= want else f"Add at least {want} projects; they are the main evidence of your skills."))
 
     min_words = limits["project_description_words"]
+    # A project names its tools either in a tech-stack field or in the description itself.
     detailed = [p for p in projects
-                if len((p.get("description") or "").split()) >= min_words and p.get("tech_stack")]
+                if len((p.get("description") or "").split()) >= min_words
+                and (p.get("tech_stack") or skills_mentioned(p.get("description") or ""))]
     value = len(detailed) / len(projects) if projects else 0.0
+    thin = [p["title"] for p in projects if p not in detailed]
     checks.append(Check("project_detail", "Projects explain what and with what", w["project_detail"], value,
-                        f"{len(detailed)} of {len(projects)} projects have a tech stack and {min_words}+ words of description",
-                        None if projects and value == 1 else "For every project, say what you built, the tools you used and the result."))
+                        f"{len(detailed)} of {len(projects)} projects name their tools and have {min_words}+ words of description",
+                        None if projects and value == 1 else
+                        ("Say what you built, the tools you used and the result for: " + ", ".join(thin) + "." if thin
+                         else "Add projects that say what you built, the tools you used and the result.")))
 
     # Internship or work experience.
     checks.append(Check("experience", "Internship or work experience", w["experience"], 1.0 if experience else 0.0,

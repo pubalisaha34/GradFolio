@@ -197,7 +197,8 @@ check off. The `limits` section holds the targets (for example how many skills c
 Restart the backend after changing it.
 
 **Sample resumes** (all made up) are in `backend/tests/samples/`: a strong single-column resume,
-a sparse one, a two-column one and a scanned image (rejected on upload). Recreate them with
+a sparse one, a two-column one, a scanned image (rejected on upload) and a Word-style export
+where bullets and right-aligned dates are separate pieces of text. Recreate them with
 `python -m scripts.make_sample_resumes`.
 
 **Known limits.** Scanned resumes need OCR (future scope). Unusual layouts, tables and heading

@@ -12,6 +12,9 @@ company in them is made up.
     sparse_resume.pdf         a thin resume with missing sections (scores low)
     two_column.pdf            a sidebar layout that ATS software often reads badly
     scanned_image.pdf         a picture of a page with no text layer (rejected on upload)
+    word_style_resume.pdf     laid out like a resume exported from Word: bullet glyphs and
+                              right-aligned "05/25 - 06/25" dates are separate pieces of text,
+                              the company and the role are on separate lines
 """
 
 from pathlib import Path
@@ -161,6 +164,82 @@ def two_column_resume() -> None:
     doc.close()
 
 
+def word_style_resume() -> None:
+    """Mimics a real student resume exported from Word (all details made up).
+
+    Word writes the "●" bullet and a right-aligned date as separate text pieces,
+    which the parser must join back onto the right line.
+    """
+    doc = pymupdf.open()
+    page = doc.new_page(width=612, height=792)  # US Letter, like many Word templates
+    y = 30.0
+
+    def text(x: float, s: str, size: float = 10, bold: bool = False, font: str | None = None) -> None:
+        page.insert_text((x, y), s, fontsize=size, fontname=font or (BOLD if bold else REGULAR))
+
+    def centred_heading(s: str) -> None:
+        nonlocal y
+        y += 20
+        width = pymupdf.get_text_length(s, fontname=REGULAR, fontsize=12)
+        text((612 - width) / 2, s, size=12)
+        y += 4
+
+    def row(left: str, right: str | None = None, bold: bool = False) -> None:
+        nonlocal y
+        y += 12
+        text(36, left, bold=bold)
+        if right:
+            text(522, right)
+
+    def bullet(*lines: str) -> None:
+        nonlocal y
+        y += 12
+        text(36, "●", size=9.8, font="tibo")  # the glyph is its own piece, as Word writes it
+        text(57, lines[0])
+        for more in lines[1:]:  # wrapped lines of the same point
+            y += 11
+            text(57, more)
+
+    text(250, "MEERA KAPOOR", size=14, bold=True)
+    y += 16
+    text(40, "meera.kapoor@example.com | +919812345678 | https://www.linkedin.com/in/meera-demo/ | https://github.com/meera-demo")
+
+    centred_heading("EDUCATION")
+    row("RIVERSIDE INSTITUTE OF TECHNOLOGY (DEMO UNIVERSITY)", "Pune, MH", bold=True)
+    row("Bachelor of Technology in Computer Science | GPA: 8.12 / 10.0", "07/23 - 06/27")
+
+    centred_heading("TECHNICAL SKILLS")
+    bullet("Languages: Python, Java, C, SQL, Shell Scripting (Bash)")
+    bullet("Frameworks & Web: Django, React.js, LAMP Stack (Linux, Apache, MySQL, PHP)")
+    bullet("Cloud & DevOps: AWS (EC2, S3, CloudWatch), Docker")
+
+    centred_heading("EXPERIENCE")
+    row("NORTHSTAR LABS - DEMO.AI, BENGALURU, INDIA (REMOTE)", "05/26 - 08/26")
+    row("Machine Learning Fellowship (Vision Systems)", bold=True)
+    bullet("Built an image-labelling pipeline in Python that cut manual tagging time by 40% for a team",
+           "of six annotators.")
+    bullet("Evaluated three object-detection models and documented the trade-offs for the product team.")
+    row("BLUEWAVE TELECOM, PUNE, INDIA", "05/25 - 07/25", bold=True)
+    row("Summer intern", bold=True)
+    bullet("Developed a network-status dashboard using Python, Flask and PostgreSQL with REST APIs,",
+           "tracking availability for 1,200 sites.")
+    bullet("Automated hourly log ingestion with validation and error handling, replacing a manual process.")
+
+    centred_heading("ACADEMIC PROJECTS")
+    row("CAMPUS PARKING PREDICTOR | PYTHON, SCIKIT-LEARN, PANDAS | Prof. Demo Guide", bold=True)
+    bullet("Trained a regression model on 18 months of gate data to predict free parking slots per hour,",
+           "reaching 89% accuracy on a held-out month.")
+    bullet("Designed a small Flask API and a web page so students can check availability before leaving.")
+    row("OPENWIKI - OFFLINE ENCYCLOPEDIA READER (OPEN-SOURCE CONTRIBUTION)", bold=True)
+    bullet("Contributed a search index written in C++ that made article lookup 5 times faster on",
+           "low-end Android phones.")
+
+    centred_heading("ACHIEVEMENTS")
+    bullet("Smart India Hackathon: Developed a flood-alert app with SMS fallback, reaching the national round.")
+    doc.save(OUT / "word_style_resume.pdf")
+    doc.close()
+
+
 def scanned_resume() -> None:
     """A page that is only a picture: render a resume to an image and put the image in a new PDF."""
     source = pymupdf.open(OUT / "sparse_resume.pdf")
@@ -178,4 +257,5 @@ if __name__ == "__main__":
     sparse_resume()
     two_column_resume()
     scanned_resume()
+    word_style_resume()
     print(f"Sample resumes written to {OUT}")

@@ -25,7 +25,7 @@ from spacy.language import Language
 from spacy.matcher import PhraseMatcher
 from spacy.util import filter_spans
 
-from app.resume.extract import Line
+from app.resume.extract import COLUMN_SEPARATOR, Line
 from app.resume.skills import AMBIGUOUS, alias_table, normalise_skill
 
 log = logging.getLogger(__name__)
@@ -82,8 +82,8 @@ MONTHS = {
     "jul": 7, "aug": 8, "sep": 9, "sept": 9, "oct": 10, "nov": 11, "dec": 12,
 }
 _MONTH = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?"
-# One date: "Jun 2023", "June, 2023", "06/2023", "2023"
-_DATE = rf"(?:{_MONTH},?\s*\d{{4}}|\d{{1,2}}/\d{{4}}|\d{{4}})"
+# One date: "Jun 2023", "June, 2023", "Jun '23", "06/2023", "05/23", "2023"
+_DATE = rf"(?:{_MONTH},?\s*(?:\d{{4}}|'\d{{2}})|\d{{1,2}}/\d{{4}}|\d{{1,2}}/\d{{2}}(?!\d)|\d{{4}})"
 _PRESENT = r"(?:present|current|now|ongoing|till date|today)"
 DATE_RANGE = re.compile(rf"({_DATE})\s*(?:-|–|—|to)\s*({_DATE}|{_PRESENT})", re.IGNORECASE)
 SINGLE_DATE = re.compile(rf"\b{_DATE}\b", re.IGNORECASE)
@@ -94,9 +94,12 @@ def parse_date(text: str) -> date | None:
     text = text.strip().lower().replace(",", " ")
     if match := re.match(rf"({_MONTH})\s*(\d{{4}})", text):
         return date(int(match.group(2)), MONTHS[match.group(1)[:3].rstrip(".")], 1)
-    if match := re.match(r"(\d{1,2})/(\d{4})", text):
-        month = int(match.group(1))
-        return date(int(match.group(2)), month, 1) if 1 <= month <= 12 else None
+    if match := re.match(rf"({_MONTH})\s*'(\d{{2}})", text):
+        return date(2000 + int(match.group(2)), MONTHS[match.group(1)[:3].rstrip(".")], 1)
+    if match := re.match(r"(\d{1,2})/(\d{4}|\d{2})(?!\d)", text):
+        month, year = int(match.group(1)), int(match.group(2))
+        year = year + 2000 if year < 100 else year  # "05/23" means May 2023
+        return date(year, month, 1) if 1 <= month <= 12 else None
     if match := re.match(r"(\d{4})", text):
         return date(int(match.group(1)), 1, 1)
     return None
@@ -108,7 +111,7 @@ def find_date_range(text: str) -> tuple[date | None, date | None, str | None]:
     if match:
         return parse_date(match.group(1)), parse_date(match.group(2)), match.group(0)
     match = SINGLE_DATE.search(text)
-    if match and (YEAR.search(match.group(0))):
+    if match and (YEAR.search(match.group(0)) or "/" in match.group(0)) and parse_date(match.group(0)):
         return parse_date(match.group(0)), None, match.group(0)
     return None, None, None
 
@@ -236,6 +239,9 @@ def extract_education(lines: list[Line]) -> list[dict]:
         if degree and not current["degree"]:
             current["degree"] = _degree_text(text, degree, institution)
         years = [int(y) for y in YEAR.findall(text)]
+        if not years and (found := DATE_RANGE.search(text)):
+            # Short dates such as "05/23 - 05/27" have no four-digit year in the text.
+            years = [d.year for d in (parse_date(found.group(1)), parse_date(found.group(2))) if d]
         if years:
             if len(years) >= 2:
                 current["start_year"], current["end_year"] = years[0], years[-1]
@@ -299,6 +305,8 @@ def extract_skills(lines: list[Line], full_text: str) -> list[dict]:
         # "Languages: Python, Java" -> drop the label before the colon.
         if ":" in text:
             text = text.split(":", 1)[1]
+        # "AWS (EC2, S3)" -> "AWS, EC2, S3": items in brackets are skills too.
+        text = re.sub(r"\(([^)]*)\)", r", \1", text)
         for piece in re.split(r"[,|;•·/]|\s{2,}|\band\b", text):
             piece = piece.strip(" .()")
             if not piece or len(piece) > 40 or len(piece.split()) > 4:
@@ -325,8 +333,8 @@ def _group_entries(lines: list[Line]) -> list[tuple[list[Line], list[str]]]:
     """Group lines into entries: (title lines, description lines).
 
     An entry starts with one or more non-bullet lines (the title, company, dates)
-    followed by bullet points. A new non-bullet line after bullets, or a bold line,
-    starts the next entry.
+    followed by bullet points. A short or bold non-bullet line after bullets starts the
+    next entry; a line starting in lower case continues the previous bullet point.
     """
     groups: list[tuple[list[Line], list[str]]] = []
     for line in lines:
@@ -340,8 +348,9 @@ def _group_entries(lines: list[Line]) -> list[tuple[list[Line], list[str]]]:
             groups[-1][1].append(strip_bullet(text))
             continue
         current = groups[-1] if groups else None
-        title_like = line.bold or (len(text.split()) <= 14 and not text.endswith("."))
-        if current is None or (current[1] and title_like) or (line.bold and current[0] and not current[0][-1].bold):
+        # Titles start with a capital letter or digit; "vulnerabilities with ..." is a wrapped line.
+        title_like = not text[:1].islower() and (line.bold or (len(text.split()) <= 14 and not text.endswith(".")))
+        if current is None or (current[1] and title_like):
             groups.append(([line], []))
         elif current[1]:
             # A wrapped bullet point continues on the next line.
@@ -356,6 +365,9 @@ def _group_entries(lines: list[Line]) -> list[tuple[list[Line], list[str]]]:
 _TECH_LABEL = re.compile(r"^(?:tech(?:nologies|nology)?(?:\s*stack)?|tools(?:\s*used)?|built\s*with|stack|skills\s*used)\s*[:\-–]\s*(.+)$", re.IGNORECASE)
 
 
+_ADVISOR = re.compile(r"^(?:prof\.?|professor|dr\.?|guide|mentor|advisor|supervisor|under)\b", re.IGNORECASE)
+
+
 def extract_projects(lines: list[Line]) -> list[dict]:
     projects = []
     for title_lines, description in _group_entries(lines):
@@ -366,8 +378,11 @@ def extract_projects(lines: list[Line]) -> list[dict]:
         title = title_lines[0].text
         tech_stack = None
         # "Smart Attendance | Python, OpenCV | Jan 2024"
-        parts = [p.strip() for p in re.split(r"\s+[|–—]\s+|\s+-\s+", title) if p.strip()]
+        # Split on "|" and wide gaps only: a dash is often part of the name ("QuiDiet – Quantum ...").
+        parts = [p.strip() for p in re.split(r"\s+\|\s+|\s{3,}", title) if p.strip()]
         parts = [p for p in parts if not DATE_RANGE.fullmatch(p) and not SINGLE_DATE.fullmatch(p)]
+        # Drop the guide's name, e.g. "Prof. A. Sen" or "Mentor: Dr. Roy".
+        parts = [p for p in parts if not _ADVISOR.match(p)]
         if parts:
             title = parts[0]
             # The second piece is the tech stack if it is a list or starts with a known skill.
@@ -392,7 +407,8 @@ def extract_projects(lines: list[Line]) -> list[dict]:
 
 _ROLE_WORDS = re.compile(
     r"\b(intern|internship|trainee|developer|engineer|analyst|assistant|associate|consultant|lead|manager|"
-    r"designer|researcher|research|volunteer|apprentice|scientist|programmer|tester|member|coordinator|fellow)\b",
+    r"designer|researcher|research|volunteer|apprentice|scientist|programmer|tester|member|coordinator|"
+    r"fellow|fellowship|head|president|secretary|director|founder|co-founder)\b",
     re.IGNORECASE,
 )
 
@@ -408,7 +424,13 @@ def extract_experience(lines: list[Line]) -> list[dict]:
         start, end, date_text = find_date_range(header)
         if date_text:
             header = header.replace(date_text, " ")
-        role, organization, confidence = _role_and_organization(header)
+        if len(title_lines) > 1:
+            # Role and organisation on separate lines, e.g. "ERICSSON, KOLKATA" then "Summer intern".
+            role, organization, confidence = _role_and_organization_from_lines(
+                [line.text.replace(date_text or "\0", " ") for line in title_lines]
+            )
+        else:
+            role, organization, confidence = _role_and_organization(header)
         items.append({
             "organization": organization,
             "role_title": role,
@@ -418,6 +440,19 @@ def extract_experience(lines: list[Line]) -> list[dict]:
             "confidence": confidence,
         })
     return [item for item in items if item["organization"] or item["role_title"]]
+
+
+def _role_and_organization_from_lines(texts: list[str]) -> tuple[str | None, str | None, float]:
+    """One line names the role (it has a word such as Intern or Engineer), another the organisation."""
+    texts = [_clean(t.split(COLUMN_SEPARATOR)[0]) for t in texts]
+    texts = [t for t in texts if t]
+    role = next((t for t in texts if _ROLE_WORDS.search(t)), None)
+    if role is None:
+        return _role_and_organization("  |  ".join(texts))
+    other = next((t for t in texts if t != role), None)
+    # "ERICSSON, KOLKATA, INDIA" -> "ERICSSON": the place after the first comma is the location.
+    organization = _clean(other.split(", ")[0]) if other else None
+    return role, organization, 0.85 if organization else 0.5
 
 
 def _role_and_organization(header: str) -> tuple[str | None, str | None, float]:
