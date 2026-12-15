@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Environment files (keep the .example versions)
+.env
+.env.local
+!.env.example
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
