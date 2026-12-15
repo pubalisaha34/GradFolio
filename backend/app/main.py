@@ -7,7 +7,19 @@ Interactive docs:  http://localhost:8000/docs
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import admin, applications, auth, domains, jobs, meta, recruiter_jobs, resumes, students
+from app.api.routes import (
+    admin,
+    applications,
+    auth,
+    domains,
+    jobs,
+    meta,
+    placement,
+    recruiter,
+    recruiter_jobs,
+    resumes,
+    students,
+)
 from app.core.config import get_settings
 
 settings = get_settings()
@@ -33,5 +45,7 @@ for router in (
     recruiter_jobs.router,  # recruiter job postings
     jobs.router,  # jobs, match scores and applying, for students
     applications.router,  # the student's own applications
+    recruiter.router,  # recruiter company profile, ranked applicants, rounds and offers
+    placement.router,  # placement cell dashboard, drives and reports
 ):
     app.include_router(router, prefix=settings.api_prefix)

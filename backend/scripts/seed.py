@@ -4,12 +4,15 @@ Run from the backend folder (after `alembic upgrade head`):
 
     python -m scripts.seed
 
-It is safe to run more than once: if the demo admin already exists, it does nothing.
+It is safe to run more than once: if the demo admin already exists, it skips the basic
+accounts. It then adds the recruiter / placement cell demo data from seed_placement.py
+(also only once), so running it again on an older database fills the new screens.
 
 Demo accounts (password for all: Password123):
     admin@gradfolio.dev      administrator
     tpo@gradfolio.dev        placement cell
     recruiter@gradfolio.dev  recruiter (Acme Technologies)
+    recruiter2@gradfolio.dev recruiter (Northwind Analytics)
     student@gradfolio.dev    student (sample profile filled in)
 
 All names and companies are made up.
@@ -37,6 +40,7 @@ from app.models import (
 from app.schemas.job import JobIn
 from app.services.jobs import apply_job_form
 from app.services.skills import get_or_create_skills
+from scripts.seed_placement import seed_placement_demo
 
 DEMO_PASSWORD = "Password123"
 
@@ -147,3 +151,4 @@ def seed() -> None:
 
 if __name__ == "__main__":
     seed()
+    seed_placement_demo()
