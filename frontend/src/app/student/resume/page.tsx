@@ -153,6 +153,7 @@ function ResumeView({ resumeId, onVerified }: { resumeId: number; onVerified: ()
   const { data, error, loading, reload } = useApi<ResumeDetail>(`/students/me/resumes/${resumeId}`);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const scores = useRef<HTMLDivElement>(null);
 
   if (loading && !data) return <p className="text-muted-foreground">Loading resume…</p>;
   if (error || !data) return <p className="text-destructive">Could not load this resume: {error}</p>;
@@ -177,12 +178,17 @@ function ResumeView({ resumeId, onVerified }: { resumeId: number; onVerified: ()
       ].filter(Boolean);
       setMessage({
         ok: true,
-        text: added.length ? `Saved to your profile: ${added.join(", ")}.` : "Saved. Your profile already had all of this.",
+        text:
+          `Scores calculated: quality ${Math.round(Number(result.resume.analysis?.quality_score))}, ` +
+          `ATS-style ${Math.round(Number(result.resume.analysis?.ats_score))}. ` +
+          (added.length ? `Added to your profile: ${added.join(", ")}.` : "Your profile already had all of this."),
       });
       reload();
       onVerified();
+      // The scores appear at the top of the page; bring them into view.
+      scores.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) {
-      setMessage({ ok: false, text: err instanceof Error ? err.message : "Could not save" });
+      setMessage({ ok: false, text: `Could not calculate the scores: ${err instanceof Error ? err.message : "unknown error"}` });
     } finally {
       setSaving(false);
     }
@@ -202,17 +208,19 @@ function ResumeView({ resumeId, onVerified }: { resumeId: number; onVerified: ()
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          {message && <p className={message.ok ? "text-sm text-success" : "text-sm text-destructive"}>{message.text}</p>}
+          {message && (
+            <p className={message.ok ? "text-sm text-success" : "text-sm text-destructive"}>{message.text}</p>
+          )}
           {!parsed || parsed.error ? (
             <p className="text-sm text-destructive">
               {parsed?.error ?? "This resume could not be read."} You can still add your details on the My profile page.
             </p>
           ) : (
-            <ReviewForm parsed={parsed} saving={saving} onSubmit={verify} />
+            <ReviewForm parsed={parsed} saving={saving} message={message} onSubmit={verify} />
           )}
         </CardContent>
       </Card>
-      <div className="xl:col-span-2">
+      <div ref={scores} className="scroll-mt-4 xl:col-span-2">
         <ScorePanel analysis={data.analysis} />
       </div>
     </div>

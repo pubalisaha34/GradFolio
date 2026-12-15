@@ -2,8 +2,9 @@
 
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 from app.models.enums import ParseStatus
 
@@ -11,33 +12,53 @@ from app.models.enums import ParseStatus
 # These mirror the parser's output (app/resume/parser.py) minus the confidence values.
 
 
+def _fit(limit: int):
+    """Trim spaces and cut text to `limit` characters (the database column size).
+
+    Real resumes sometimes produce a very long "title" (e.g. a whole sentence read as a
+    project name). Cutting it is kinder than rejecting the whole review form.
+    """
+
+    def fit(value):
+        if isinstance(value, str):
+            value = value.strip()[:limit]
+            return value or None
+        return value
+
+    return BeforeValidator(fit)
+
+
+def Text(limit: int):  # noqa: N802  (used like a type: Text(200))
+    return Annotated[str, _fit(limit)]
+
+
 class VerifiedContact(BaseModel):
-    name: str | None = Field(default=None, max_length=120)
-    email: str | None = Field(default=None, max_length=255)
-    phone: str | None = Field(default=None, max_length=30)
-    linkedin: str | None = Field(default=None, max_length=300)
-    github: str | None = Field(default=None, max_length=300)
-    website: str | None = Field(default=None, max_length=300)
+    name: Text(120) | None = None
+    email: Text(255) | None = None
+    phone: Text(30) | None = None
+    linkedin: Text(300) | None = None
+    github: Text(300) | None = None
+    website: Text(300) | None = None
 
 
 class VerifiedEducation(BaseModel):
-    institution: str | None = Field(default=None, max_length=200)
-    degree: str | None = Field(default=None, max_length=200)
+    institution: Text(200) | None = None
+    degree: Text(200) | None = None
     start_year: int | None = Field(default=None, ge=1980, le=2100)
     end_year: int | None = Field(default=None, ge=1980, le=2100)
     score: float | None = Field(default=None, ge=0, le=100)
-    score_type: str | None = Field(default=None, pattern="^(cgpa|percentage)$")
+    score_type: Literal["cgpa", "percentage"] | None = None
 
 
 class VerifiedProject(BaseModel):
-    title: str = Field(min_length=1, max_length=200)
+    title: Text(200)
     description: str | None = None
-    tech_stack: str | None = Field(default=None, max_length=300)
+    tech_stack: Text(300) | None = None
 
 
 class VerifiedExperience(BaseModel):
-    organization: str = Field(min_length=1, max_length=200)
-    role_title: str = Field(min_length=1, max_length=200)
+    organization: Text(200)
+    role_title: Text(200)
     start_date: date | None = None
     end_date: date | None = None
     # Not stored in the experiences table, but used by the quality checks.
@@ -45,8 +66,8 @@ class VerifiedExperience(BaseModel):
 
 
 class VerifiedCertification(BaseModel):
-    name: str = Field(min_length=1, max_length=200)
-    issuer: str | None = Field(default=None, max_length=200)
+    name: Text(200)
+    issuer: Text(200) | None = None
     issue_date: date | None = None
 
 
@@ -56,11 +77,11 @@ class VerifiedResume(BaseModel):
     contact: VerifiedContact = VerifiedContact()
     summary: str | None = None
     education: list[VerifiedEducation] = Field(default=[], max_length=20)
-    skills: list[str] = Field(default=[], max_length=100)
+    skills: list[str] = Field(default=[], max_length=300)
     projects: list[VerifiedProject] = Field(default=[], max_length=30)
     experience: list[VerifiedExperience] = Field(default=[], max_length=30)
     certifications: list[VerifiedCertification] = Field(default=[], max_length=50)
-    achievements: list[str] = Field(default=[], max_length=50)
+    achievements: list[str] = Field(default=[], max_length=100)
 
 
 # --- Responses ---------------------------------------------------------------
