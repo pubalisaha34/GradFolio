@@ -18,6 +18,7 @@ from app.models import Application, ApplicationStatus, Job, JobMatchResult, JobS
 from app.schemas.job import ApplicationBrief, ApplicationOut, MatchOut, StudentJobCard, StudentJobDetail
 from app.services.jobs import job_out, skill_names
 from app.services.matching import refresh_match
+from app.services.notifications import notify_application_submitted
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
@@ -135,6 +136,8 @@ def apply(job_id: int, student: StudentProfile = Depends(get_current_student), d
     application.applied_at = datetime.now(UTC)
     application.resume_id = newest_resume.resume_id if newest_resume else None
     application.match_id = result.match_id
+    db.flush()
+    notify_application_submitted(db, application)
     db.commit()
     return application_out(application)
 

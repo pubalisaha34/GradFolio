@@ -64,6 +64,7 @@ from app.services.placement import (
     eligibility_summary,
     placed_offers,
 )
+from app.services.notifications import notify_drive_opened
 from app.services.ranking import match_for
 from app.services.resumes import latest_analysis
 
@@ -366,6 +367,8 @@ def create_drive(data: DriveIn, db: Session = Depends(get_db), user: User = Depe
     drive = PlacementDrive(created_by=user.user_id)
     _apply_drive(db, drive, data)
     db.add(drive)
+    db.flush()
+    notify_drive_opened(db, drive)  # only if it was created as active
     db.commit()
     return _drive_out(db, drive, list(db.scalars(select(StudentProfile))))
 
@@ -384,7 +387,11 @@ def update_drive(drive_id: int, data: DriveIn, db: Session = Depends(get_db)):
     drive = db.get(PlacementDrive, drive_id)
     if drive is None:
         raise _not_found()
+    was_active = drive.status == DriveStatus.ACTIVE
     _apply_drive(db, drive, data)
+    db.flush()
+    if not was_active:
+        notify_drive_opened(db, drive)  # a draft drive that has just been opened
     db.commit()
     return _drive_out(db, drive, list(db.scalars(select(StudentProfile))))
 

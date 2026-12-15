@@ -14,6 +14,7 @@ from app.api.routes import (
     domains,
     jobs,
     meta,
+    notifications,
     placement,
     recruiter,
     recruiter_jobs,
@@ -48,5 +49,6 @@ for router in (
     applications.router,  # the student's own applications
     recruiter.router,  # recruiter company profile, ranked applicants, rounds and offers
     placement.router,  # placement cell dashboard, drives and reports
+    notifications.router,  # in-app notifications, for every role
 ):
     app.include_router(router, prefix=settings.api_prefix)
