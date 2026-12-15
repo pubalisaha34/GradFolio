@@ -8,6 +8,7 @@ Every test gets empty tables.
 import os
 from collections.abc import Generator
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -20,6 +21,7 @@ from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
 from app.models import Company, Department, Job, JobStatus, Role, StudentProfile, User
+from app.services.storage import LocalStorage, get_storage
 
 PASSWORD = "Password123"
 
@@ -44,8 +46,8 @@ def db() -> Generator[Session, None, None]:
 
 
 @pytest.fixture
-def client(db: Session) -> Generator[TestClient, None, None]:
-    """An HTTP client for the app, wired to the test database."""
+def client(db: Session, tmp_path) -> Generator[TestClient, None, None]:
+    """An HTTP client for the app, wired to the test database and a temporary file store."""
 
     def override_get_db() -> Generator[Session, None, None]:
         session = TestingSession()
@@ -55,12 +57,21 @@ def client(db: Session) -> Generator[TestClient, None, None]:
             session.close()
 
     app.dependency_overrides[get_db] = override_get_db
+    # Uploaded files go to a temporary folder that pytest deletes afterwards.
+    app.dependency_overrides[get_storage] = lambda: LocalStorage(tmp_path / "storage")
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
 
 
 # --- Helpers -----------------------------------------------------------------
+
+SAMPLES = Path(__file__).parent / "samples"
+
+
+def sample_pdf(name: str) -> bytes:
+    """The bytes of one of the sample resumes in tests/samples (see scripts/make_sample_resumes.py)."""
+    return (SAMPLES / name).read_bytes()
 
 
 def create_user(db: Session, email: str, role: Role, full_name: str = "Test User") -> User:

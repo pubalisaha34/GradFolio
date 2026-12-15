@@ -33,6 +33,25 @@ class Settings(BaseSettings):
     # Comma-separated list of frontend origins allowed to call the API.
     cors_origins: str = "http://localhost:3000"
 
+    # --- Resume uploads (module 3) -----------------------------------------
+    # Where uploaded PDFs are kept: "local" (a folder on disk) or "minio"
+    # (an S3-compatible object store, used by docker-compose.yml).
+    storage_backend: str = "local"
+    # Folder used when storage_backend is "local".
+    local_storage_dir: str = "storage"
+    # Connection details used when storage_backend is "minio".
+    minio_endpoint: str = "localhost:9000"
+    minio_access_key: str = "gradfolio"
+    minio_secret_key: str = "gradfolio-secret"
+    minio_bucket: str = "resumes"
+    minio_secure: bool = False  # True when the store is served over HTTPS
+    # Upload limits checked before a resume is parsed.
+    max_resume_size_mb: int = 5
+    max_resume_pages: int = 4
+    # JSON file with the weights of the quality and ATS checks. Empty means the
+    # default file that ships with the code (app/resume/scoring_weights.json).
+    scoring_weights_path: str = ""
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]

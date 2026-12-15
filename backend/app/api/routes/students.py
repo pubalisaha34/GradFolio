@@ -39,6 +39,7 @@ from app.schemas.student import (
 )
 from app.services.eligibility import check_eligibility
 from app.services.profile import profile_completeness
+from app.services.resumes import latest_analysis
 from app.services.skills import get_or_create_skills
 
 router = APIRouter(prefix="/students", tags=["students"])
@@ -193,12 +194,17 @@ def get_my_dashboard(
     # Eligible jobs first (the eligibility gate comes before any ranking).
     job_cards.sort(key=lambda card: not card.is_eligible)
 
+    # The newest resume analysis gives the two indicative resume scores.
+    analysis = latest_analysis(student)
+
     return StudentDashboard(
         full_name=student.full_name,
         department_name=student.department.name if student.department else None,
         graduation_year=student.graduation_year,
         cgpa=student.cgpa,
         profile_completeness=profile_completeness(student),
+        resume_quality_score=analysis.quality_score if analysis else None,
+        ats_score=analysis.ats_score if analysis else None,
         active_applications=sum(1 for a in applications if a.status not in _CLOSED_STATUSES),
         applications=[
             ApplicationCard(

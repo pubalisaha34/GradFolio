@@ -3,10 +3,10 @@
 /**
  * Student dashboard (mockup 1).
  *
- * What is live in this version: the welcome header, profile completeness,
- * active applications, open jobs with the eligibility check, and application status.
- * Resume Quality, ATS and Domain Readiness show an empty state until resume
- * analysis (modules 3 to 5) is built; the match score until matching (module 7).
+ * What is live in this version: the welcome header, the indicative Resume Quality and
+ * ATS-style scores (from the newest verified resume), profile completeness, active
+ * applications, open jobs with the eligibility check, and application status.
+ * Domain Readiness shows an empty state until module 5; the match score until matching (module 7).
  */
 
 import Link from "next/link";
@@ -50,15 +50,18 @@ export default function StudentDashboardPage() {
       <div className="flex flex-col gap-6 p-8">
         {/* --- Top row: four score cards --- */}
         <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
+          {/* Indicative scores from GradFolio's own rules, not a commercial ATS. */}
           <StatCard
             title="Resume Quality"
             value={data.resume_quality_score === null ? null : Number(data.resume_quality_score)}
-            footnote="No resume analysed yet"
+            footnote={data.resume_quality_score === null ? "No resume analysed yet" : "Indicative · see suggestions"}
+            href="/student/resume"
           />
           <StatCard
-            title="ATS Compatibility"
+            title="ATS-style score"
             value={data.ats_score === null ? null : Number(data.ats_score)}
-            footnote="No resume analysed yet"
+            footnote={data.ats_score === null ? "Upload your resume to get one" : "Indicative, not a real ATS"}
+            href="/student/resume"
           />
           <StatCard
             title="Profile complete"
@@ -125,7 +128,7 @@ export default function StudentDashboardPage() {
               </CardHeader>
               <CardContent>
                 <p className="rounded-lg bg-secondary p-4 text-sm text-muted-foreground">
-                  Readiness for the nine career domains will appear here after resume analysis.
+                  Readiness for the nine career domains will appear here in a later version.
                 </p>
               </CardContent>
             </Card>
@@ -173,14 +176,17 @@ function StatCard({
   value,
   footnote,
   ringColor,
+  href,
 }: {
   title: string;
   value: number | null;
   footnote: string;
   ringColor?: string;
+  /** Makes the whole card a link, e.g. to the resume analysis page. */
+  href?: string;
 }) {
-  return (
-    <Card className="py-5">
+  const card = (
+    <Card className={cn("py-5", href && "h-full transition-shadow hover:shadow-md")}>
       <CardContent className="flex items-center justify-between gap-4 px-6">
         <div className="min-w-0">
           <p className="font-medium">{title}</p>
@@ -194,4 +200,5 @@ function StatCard({
       </CardContent>
     </Card>
   );
+  return href ? <Link href={href}>{card}</Link> : card;
 }
