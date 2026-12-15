@@ -1,7 +1,7 @@
 # Web framework and server
 fastapi==0.168.1
 uvicorn[standard]==0.57.0
-python-multipart==0.0.34   # needed for the login form (OAuth2 password flow)
+python-multipart==0.0.34   # needed for the login form and file uploads
 
 # Database
 sqlalchemy==2.1.10
@@ -15,3 +15,12 @@ email-validator==2.4.0
 # Security
 pyjwt==2.15.1              # JSON Web Tokens
 bcrypt==5.1.0              # password hashing
+
+# Resume parsing (module 3)
+pymupdf==2.2               # reads text, fonts and positions from PDFs
+spacy==3.8.21              # natural language processing (named entities, phrase matching)
+# spaCy's small English model, installed straight from its official release
+en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
+
+# File storage
+minio==7.2.20              # client for MinIO / S3 object storage

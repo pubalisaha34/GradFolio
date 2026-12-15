@@ -1,0 +1,39 @@
+{
+  "_about": "Weights and limits for the indicative Resume Quality and ATS-style scores (app/resume/scoring.py). A check's weight is its share of the score: weights are added up and each check counts weight / total. Set a weight to 0 to switch a check off. Point SCORING_WEIGHTS_PATH at your own copy of this file to change them without editing code.",
+  "quality": {
+    "contact_details": 10,
+    "education": 10,
+    "skills": 12,
+    "projects": 15,
+    "project_detail": 8,
+    "experience": 10,
+    "action_verbs": 10,
+    "quantified_results": 10,
+    "certifications_or_achievements": 7,
+    "length": 5,
+    "no_first_person": 3
+  },
+  "ats": {
+    "text_layer": 15,
+    "standard_headings": 20,
+    "single_column": 15,
+    "contact_parsable": 15,
+    "simple_fonts": 10,
+    "no_images": 10,
+    "page_count": 10,
+    "skills_keywords": 5
+  },
+  "limits": {
+    "good_skill_count": 8,
+    "good_project_count": 2,
+    "project_description_words": 15,
+    "action_verb_share": 0.5,
+    "quantified_lines": 3,
+    "min_words": 250,
+    "max_words": 900,
+    "max_pages": 2,
+    "max_fonts": 3,
+    "core_sections": 4,
+    "skills_keywords": 6
+  }
+}
