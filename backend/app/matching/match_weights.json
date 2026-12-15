@@ -1,0 +1,38 @@
+{
+  "_about": "Weights and settings of the Job Match Score (app/matching/engine.py). Each component gives 0-100; the match score is the weighted average: sum(weight x component) / sum(weights). Weights are relative, so 30/20/15/15/10/10 is the same as 0.30/0.20/... Set a weight to 0 to switch a component off. These defaults are illustrative and meant to be tuned during testing. Point MATCH_WEIGHTS_PATH at your own copy to change them without editing code, and change 'version' whenever you do, so stored results show which weights produced them.",
+  "version": "2026-12-v1",
+  "weights": {
+    "skills": 30,
+    "projects": 20,
+    "experience": 15,
+    "education": 15,
+    "certifications": 10,
+    "resume_quality": 10
+  },
+  "skills": {
+    "_about": "Credit per job skill: a full match counts 1, a related (partial) match counts partial_credit. Preferred skills count preferred_weight as much as required ones.",
+    "partial_credit": 0.5,
+    "preferred_weight": 0.5
+  },
+  "projects": {
+    "_about": "A project's relevance mixes its meaning-similarity to the job (semantic_share) with the share of the job's skills it uses. The component is the average of the best top_n projects (missing ones count 0). Projects at or above relevant_threshold are listed as relevant.",
+    "semantic_share": 0.7,
+    "top_n": 2,
+    "relevant_threshold": 0.4
+  },
+  "experience": {
+    "_about": "Half for duration (months, compared with the job's minimum or target_months, whichever is larger), half for how related the roles are to the job. Entries without dates count unknown_duration_months.",
+    "duration_share": 0.5,
+    "target_months": 3,
+    "unknown_duration_months": 2
+  },
+  "certifications": {
+    "_about": "A wanted certification counts as held when at least name_overlap of its words appear in one of the student's certifications.",
+    "name_overlap": 0.6
+  },
+  "semantic": {
+    "_about": "Raw cosine similarities are mapped to 0-1: values at or below 'low' give 0, at or above 'high' give 1, linear in between. Sentence embeddings and the word-overlap fallback have different typical ranges, so each has its own pair.",
+    "transformer": { "low": 0.15, "high": 0.6 },
+    "lexical": { "low": 0.02, "high": 0.35 }
+  }
+}

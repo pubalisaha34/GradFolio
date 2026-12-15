@@ -127,7 +127,7 @@ class JobCard(BaseModel):
     is_eligible: bool
     # Why the student is not eligible (empty when eligible).
     ineligibility_reasons: list[str]
-    # Filled in once the matching engine (module 7) exists.
+    # Job Match Score from the matching engine (module 7); empty when not eligible.
     match_score: Decimal | None = None
 
 

@@ -6,7 +6,8 @@
  * What is live in this version: the welcome header, the indicative Resume Quality and
  * ATS-style scores (from the newest verified resume), profile completeness, active
  * applications, open jobs with the eligibility check, and application status.
- * Domain Readiness (module 5) shows the top domains; the match score arrives with matching (module 7).
+ * Domain Readiness (module 5) shows the top domains.
+ * Open jobs show the Job Match Score from the matching engine (module 7) and link to the explanation.
  */
 
 import Link from "next/link";
@@ -90,7 +91,7 @@ export default function StudentDashboardPage() {
           <Card className="xl:col-span-2">
             <CardHeader>
               <CardTitle className="text-lg">Open jobs</CardTitle>
-              <CardDescription>Eligibility is checked first. Match scores arrive with the matching engine.</CardDescription>
+              <CardDescription>Eligibility is checked first; eligible jobs are ranked by match score.</CardDescription>
             </CardHeader>
             <CardContent>
               {data.open_jobs.length === 0 ? (
@@ -102,10 +103,13 @@ export default function StudentDashboardPage() {
                       <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-secondary text-lg font-semibold text-primary">
                         {job.company_name[0]}
                       </div>
-                      <div className="min-w-0 flex-1">
+                      <Link href={`/student/jobs?job=${job.job_id}`} className="min-w-0 flex-1 hover:underline">
                         <p className="truncate font-semibold">{job.title}</p>
                         <p className="truncate text-sm text-muted-foreground">{job.company_name}</p>
-                      </div>
+                      </Link>
+                      {job.match_score !== null && (
+                        <span className="text-sm font-semibold">Match {Math.round(Number(job.match_score))}</span>
+                      )}
                       {job.is_eligible ? (
                         <Badge className="bg-success-soft text-success">Eligible</Badge>
                       ) : (
