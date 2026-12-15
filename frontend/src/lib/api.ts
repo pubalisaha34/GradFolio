@@ -8,7 +8,10 @@
  * (backend/app/schemas). Keep them in sync when the API changes.
  */
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api";
+// By default the browser calls /api on the web app's own address, and Next.js
+// forwards it to the backend (see `rewrites` in next.config.ts).
+// Set NEXT_PUBLIC_API_URL only to call a backend on a different address directly.
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "/api";
 
 const TOKEN_KEY = "gradfolio_token";
 

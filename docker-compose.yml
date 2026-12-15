@@ -39,8 +39,8 @@ services:
     build:
       context: ./frontend
       args:
-        # The browser calls the API directly, so this is the address as seen from your computer.
-        NEXT_PUBLIC_API_URL: http://localhost:8000/api
+        # The web app forwards /api/... to the backend container at this address.
+        BACKEND_URL: http://backend:8000
     ports:
       - "3000:3000"
     depends_on:
