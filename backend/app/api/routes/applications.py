@@ -11,6 +11,7 @@ from app.api.routes.jobs import application_out
 from app.db.session import get_db
 from app.models import ApplicationStatus, StudentProfile
 from app.schemas.job import ApplicationOut
+from app.services.notifications import notify_application_withdrawn
 
 router = APIRouter(prefix="/students/me/applications", tags=["applications"])
 
@@ -37,5 +38,6 @@ def withdraw(
             status_code=status.HTTP_409_CONFLICT, detail=f"An application that is {application.status.value} cannot be withdrawn"
         )
     application.status = ApplicationStatus.WITHDRAWN
+    notify_application_withdrawn(db, application)
     db.commit()
     return application_out(application)

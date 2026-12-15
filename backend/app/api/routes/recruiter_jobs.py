@@ -10,10 +10,11 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import require_roles
 from app.db.session import get_db
-from app.models import Application, Job, RecruiterProfile, Role, User
+from app.models import Application, Job, JobStatus, RecruiterProfile, Role, User
 from app.resume.entities import skills_mentioned
 from app.schemas.job import DescriptionIn, JobIn, RecruiterJobOut, SkillSuggestions
 from app.services.jobs import apply_job_form, job_out
+from app.services.notifications import notify_job_opened
 
 router = APIRouter(prefix="/recruiter/jobs", tags=["recruiter jobs"])
 
@@ -63,6 +64,8 @@ def create_job(
     job = Job(company_id=recruiter.company_id, recruiter_id=recruiter.recruiter_id)
     db.add(job)
     apply_job_form(db, job, data)
+    db.flush()
+    notify_job_opened(db, job)  # only if it was posted as open
     db.commit()
     db.refresh(job)
     return _out(db, job)
@@ -79,7 +82,11 @@ def update_job(
 ) -> dict:
     """Replace the job's details. Students' match scores are recomputed the next time they look."""
     job = _own_job(db, recruiter, job_id)
+    was_open = job.status == JobStatus.OPEN
     apply_job_form(db, job, data)
+    db.flush()
+    if not was_open:
+        notify_job_opened(db, job)  # a draft that has just been opened
     db.commit()
     db.refresh(job)
     return _out(db, job)
