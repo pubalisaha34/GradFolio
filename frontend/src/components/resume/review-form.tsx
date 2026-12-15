@@ -65,10 +65,13 @@ export function ConfidenceBadge({ value }: { value: number | null | undefined })
 export function ReviewForm({
   parsed,
   saving,
+  message,
   onSubmit,
 }: {
   parsed: ParsedResume;
   saving: boolean;
+  /** Result of the last save, shown right next to the button so it is never missed. */
+  message: { ok: boolean; text: string } | null;
   onSubmit: (data: VerifiedResume) => void;
 }) {
   const [form, setForm] = useState<VerifiedResume>(() => initialForm(parsed));
@@ -303,13 +306,20 @@ export function ReviewForm({
         </FieldRow>
       </Group>
 
-      <div className="flex flex-wrap items-center gap-4">
-        <Button type="submit" size="lg" disabled={saving}>
-          {saving ? "Saving and scoring…" : "Confirm and calculate scores"}
-        </Button>
-        <p className="text-sm text-muted-foreground">
-          New items are added to your profile. Nothing already in your profile is deleted.
-        </p>
+      <div className="sticky bottom-0 -mx-6 flex flex-col gap-2 border-t bg-card px-6 py-4">
+        <div className="flex flex-wrap items-center gap-4">
+          <Button type="submit" size="lg" disabled={saving}>
+            {saving ? "Saving and scoring…" : "Confirm and calculate scores"}
+          </Button>
+          <p className="text-sm text-muted-foreground">
+            New items are added to your profile. Nothing already in your profile is deleted.
+          </p>
+        </div>
+        {message && (
+          <p role="status" className={cn("text-sm font-medium", message.ok ? "text-success" : "text-destructive")}>
+            {message.text}
+          </p>
+        )}
       </div>
     </form>
   );

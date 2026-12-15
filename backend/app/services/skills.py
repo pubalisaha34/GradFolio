@@ -18,6 +18,7 @@ def get_or_create_skills(db: Session, names: list[str]) -> list[Skill]:
     seen: set[str] = set()
     for raw_name in names:
         name, _known = normalise_skill(raw_name)
+        name = name[:100]  # the column holds at most 100 characters
         key = name.lower()
         if not name or key in seen:
             continue
@@ -25,7 +26,15 @@ def get_or_create_skills(db: Session, names: list[str]) -> list[Skill]:
 
         skill = db.scalar(select(Skill).where(func.lower(Skill.canonical_name) == key))
         if skill is None:
-            skill = Skill(canonical_name=name[:100], category=category_of(name))
+            # A skill created earlier in this same request is not in the database yet
+            # (the session does not auto-flush), so look among the pending new objects too.
+            # Without this, "Rust" in two project tech stacks would be created twice.
+            skill = next(
+                (obj for obj in db.new if isinstance(obj, Skill) and obj.canonical_name.lower() == key),
+                None,
+            )
+        if skill is None:
+            skill = Skill(canonical_name=name, category=category_of(name))
             db.add(skill)
         skills.append(skill)
     return skills

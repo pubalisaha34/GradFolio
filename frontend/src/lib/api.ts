@@ -35,8 +35,13 @@ function errorMessage(body: unknown, fallback: string): string {
   if (body && typeof body === "object" && "detail" in body) {
     const detail = (body as { detail: unknown }).detail;
     if (typeof detail === "string") return detail;
-    // Validation errors come as a list: [{ loc: [...], msg: "..." }]
-    if (Array.isArray(detail) && detail[0]?.msg) return String(detail[0].msg);
+    // Validation errors come as a list: [{ loc: ["body", "projects", 1, "title"], msg: "..." }].
+    // Show where the problem is, e.g. "projects 2, title: Field required".
+    if (Array.isArray(detail) && detail[0]?.msg) {
+      const loc: unknown[] = Array.isArray(detail[0].loc) ? detail[0].loc.slice(1) : [];
+      const where = loc.map((part) => (typeof part === "number" ? part + 1 : String(part).replace(/_/g, " "))).join(" ");
+      return where ? `${where}: ${detail[0].msg}` : String(detail[0].msg);
+    }
   }
   return fallback;
 }
@@ -47,11 +52,19 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (token) headers.set("Authorization", `Bearer ${token}`);
   if (init.body && typeof init.body === "string") headers.set("Content-Type", "application/json");
 
-  const response = await fetch(`${API_URL}${path}`, { ...init, headers });
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${path}`, { ...init, headers });
+  } catch {
+    throw new ApiError(0, "Could not reach the server. Check that the backend is running.");
+  }
   if (response.status === 204) return undefined as T;
 
   const body = await response.json().catch(() => null);
-  if (!response.ok) throw new ApiError(response.status, errorMessage(body, response.statusText));
+  if (!response.ok) {
+    const fallback = response.status >= 500 ? `Server error (${response.status}). Please try again.` : response.statusText;
+    throw new ApiError(response.status, errorMessage(body, fallback));
+  }
   return body as T;
 }
 
