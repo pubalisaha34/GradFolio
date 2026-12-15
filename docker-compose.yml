@@ -1,4 +1,5 @@
-# Runs the whole of GradFolio: PostgreSQL, the FastAPI backend and the Next.js frontend.
+# Runs the whole of GradFolio: PostgreSQL, MinIO (file storage for resume PDFs),
+# the FastAPI backend and the Next.js frontend.
 #
 #   docker compose up --build                              # start everything
 #   docker compose exec backend python -m scripts.seed     # add demo accounts (once)
@@ -22,6 +23,20 @@ services:
       timeout: 3s
       retries: 10
 
+  # S3-compatible object storage for the uploaded resume PDFs.
+  # Its web console is at http://localhost:9001 (user gradfolio, password gradfolio-secret).
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: gradfolio
+      MINIO_ROOT_PASSWORD: gradfolio-secret
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+
   backend:
     build: ./backend
     environment:
@@ -29,11 +44,19 @@ services:
       # Local development only. Use a long random secret anywhere else.
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-only-secret-change-me-in-production-0000}
       CORS_ORIGINS: http://localhost:3000
+      # Resume PDFs are stored in the MinIO service above (the bucket is created automatically).
+      STORAGE_BACKEND: minio
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: gradfolio
+      MINIO_SECRET_KEY: gradfolio-secret
+      MINIO_BUCKET: resumes
     ports:
       - "8000:8000"
     depends_on:
       db:
         condition: service_healthy
+      minio:
+        condition: service_started
 
   frontend:
     build:
@@ -48,3 +71,4 @@ services:
 
 volumes:
   pgdata:
+  miniodata:

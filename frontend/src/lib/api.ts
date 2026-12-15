@@ -162,3 +162,123 @@ export interface StudentDashboard {
     match_score: string | null;
   }[];
 }
+
+// --- Resumes (mirror backend/app/schemas/resume.py) ---------------------------
+
+export type ParseStatus = "pending" | "parsed" | "verified" | "failed";
+
+/** The parser's guess for each field, with a 0-1 confidence value. */
+export interface ParsedResume {
+  contact: {
+    name: string | null;
+    email: string | null;
+    phone: string | null;
+    linkedin: string | null;
+    github: string | null;
+    website: string | null;
+    confidence: Record<string, number>;
+  };
+  summary: string | null;
+  education: (VerifiedEducation & { confidence: number })[];
+  skills: { name: string; known: boolean; source: "skills_section" | "mentioned"; confidence: number }[];
+  projects: (VerifiedProject & { confidence: number })[];
+  experience: (VerifiedExperience & { confidence: number })[];
+  certifications: (VerifiedCertification & { confidence: number })[];
+  achievements: { text: string; confidence: number }[];
+  sections: { name: string; heading: string; confidence: number }[];
+  layout: { page_count: number; word_count: number; fonts: string[]; image_count: number; multi_column: boolean };
+  warnings: string[];
+  /** What the student confirmed, once the resume has been verified. */
+  verified?: VerifiedResume;
+  /** Only present when parsing failed. */
+  error?: string;
+}
+
+export interface VerifiedEducation {
+  institution: string | null;
+  degree: string | null;
+  start_year: number | null;
+  end_year: number | null;
+  score: number | null;
+  score_type: "cgpa" | "percentage" | null;
+}
+
+export interface VerifiedProject {
+  title: string;
+  description: string | null;
+  tech_stack: string | null;
+}
+
+export interface VerifiedExperience {
+  organization: string;
+  role_title: string;
+  start_date: string | null; // "YYYY-MM-DD"
+  end_date: string | null;
+  description: string | null;
+}
+
+export interface VerifiedCertification {
+  name: string;
+  issuer: string | null;
+  issue_date: string | null;
+}
+
+/** What the review screen sends back after the student has checked everything. */
+export interface VerifiedResume {
+  contact: Omit<ParsedResume["contact"], "confidence">;
+  summary: string | null;
+  education: VerifiedEducation[];
+  skills: string[];
+  projects: VerifiedProject[];
+  experience: VerifiedExperience[];
+  certifications: VerifiedCertification[];
+  achievements: string[];
+}
+
+export interface ScoreCheck {
+  id: string;
+  label: string;
+  weight: number;
+  value: number; // 0 to 1
+  passed: boolean;
+  detail: string;
+  suggestion: string | null;
+}
+
+export interface ResumeAnalysis {
+  analysis_id: number;
+  quality_score: string | null;
+  ats_score: string | null;
+  feedback_text: string | null;
+  quality_checks: ScoreCheck[];
+  ats_checks: ScoreCheck[];
+  disclaimer: string;
+  created_at: string;
+}
+
+export interface ResumeSummary {
+  resume_id: number;
+  version_no: number;
+  original_filename: string | null;
+  parse_status: ParseStatus;
+  uploaded_at: string;
+  quality_score: string | null;
+  ats_score: string | null;
+}
+
+export interface ResumeDetail extends ResumeSummary {
+  parsed_data: ParsedResume | null;
+  analysis: ResumeAnalysis | null;
+}
+
+export interface VerifyResult {
+  resume: ResumeDetail;
+  changes: {
+    skills_added: number;
+    projects_added: number;
+    experiences_added: number;
+    certifications_added: number;
+    achievements_added: number;
+    filled_in: string[];
+  };
+}

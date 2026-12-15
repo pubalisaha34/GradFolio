@@ -21,8 +21,8 @@ def test_update_profile(client, users, department):
     body = response.json()
     assert body["department"]["code"] == "IT"
     assert body["cgpa"] == "8.40"
-    # Duplicates removed, spaces trimmed, sorted by name.
-    assert [s["canonical_name"] for s in body["skills"]] == ["Python", "React", "sql"]
+    # Duplicates removed, spaces trimmed, known spellings normalised ("sql" -> "SQL"), sorted by name.
+    assert [s["canonical_name"] for s in body["skills"]] == ["Python", "React", "SQL"]
     # Fields not sent are left alone.
     assert body["full_name"] == "Riya Sen"
 

@@ -1,0 +1,505 @@
+"""Step 3.5: pick out the useful facts inside each section.
+
+Two tools work together here:
+
+- **Custom rules** (regular expressions and keyword lists) for things with a fixed
+  shape: e-mail, phone, links, years, CGPA, dates such as "Jun 2023 - Present".
+- **spaCy** for things that need language knowledge: its pre-trained named-entity
+  recogniser labels names of people (PERSON) and organisations (ORG), which helps
+  find the student's name, colleges and companies. Its PhraseMatcher also finds known
+  skills anywhere in the text.
+
+Every extracted item carries a `confidence` between 0 and 1. It is our own estimate
+of how sure the rule is (for example an e-mail found by its pattern is 0.99, a company
+name guessed from the line layout is 0.6). The review screen highlights low values so
+the student checks those first.
+"""
+
+import logging
+import re
+from datetime import date
+from functools import lru_cache
+
+import spacy
+from spacy.language import Language
+from spacy.matcher import PhraseMatcher
+from spacy.util import filter_spans
+
+from app.resume.extract import Line
+from app.resume.skills import AMBIGUOUS, alias_table, normalise_skill
+
+log = logging.getLogger(__name__)
+
+
+# --- spaCy -------------------------------------------------------------------
+
+
+@lru_cache
+def get_nlp() -> Language:
+    """Load spaCy's small English model once. Without it, fall back to rules only."""
+    try:
+        return spacy.load("en_core_web_sm", disable=["lemmatizer"])
+    except OSError:
+        log.warning("spaCy model en_core_web_sm is not installed; using rules only.")
+        return spacy.blank("en")
+
+
+def entities(text: str, label: str) -> list[str]:
+    """Names in `text` that spaCy labels with `label` (e.g. "ORG" or "PERSON")."""
+    return [ent.text for ent in get_nlp()(text).ents if ent.label_ == label]
+
+
+@lru_cache
+def _skill_matcher() -> PhraseMatcher:
+    """A spaCy PhraseMatcher that finds every known skill spelling, ignoring case."""
+    nlp = get_nlp()
+    matcher = PhraseMatcher(nlp.vocab, attr="LOWER")
+    spellings = [s for s in alias_table() if s not in AMBIGUOUS]
+    matcher.add("SKILL", list(nlp.tokenizer.pipe(spellings)))
+    return matcher
+
+
+def skills_mentioned(text: str) -> set[str]:
+    """Canonical names of known skills mentioned anywhere in `text`."""
+    doc = get_nlp().make_doc(text)
+    table = alias_table()
+    # filter_spans keeps the longest match when matches overlap ("Tailwind CSS", not "CSS").
+    spans = filter_spans(_skill_matcher()(doc, as_spans=True))
+    return {table[span.text.lower()] for span in spans}
+
+
+# --- Shared patterns ---------------------------------------------------------
+
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+# Indian mobile numbers (+91 98765 43210) and most other formats with 10 to 13 digits.
+PHONE = re.compile(r"(?<![\w])(?:\+?\d{1,3}[\s-]?)?(?:\(?\d{2,5}\)?[\s-]?)?\d{3,5}[\s-]?\d{4,5}(?![\w])")
+URL = re.compile(r"(?:https?://)?(?:www\.)?[\w-]+(?:\.[\w-]+)+(?:/[\w./%-]*)?", re.IGNORECASE)
+YEAR = re.compile(r"\b(19[89]\d|20\d\d)\b")
+BULLET = re.compile(r"^\s*(?:[•●▪◦‣∙·➢➤►▸\-*–]|\d{1,2}[.)])\s*")
+
+MONTHS = {
+    "jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
+    "jul": 7, "aug": 8, "sep": 9, "sept": 9, "oct": 10, "nov": 11, "dec": 12,
+}
+_MONTH = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?"
+# One date: "Jun 2023", "June, 2023", "06/2023", "2023"
+_DATE = rf"(?:{_MONTH},?\s*\d{{4}}|\d{{1,2}}/\d{{4}}|\d{{4}})"
+_PRESENT = r"(?:present|current|now|ongoing|till date|today)"
+DATE_RANGE = re.compile(rf"({_DATE})\s*(?:-|–|—|to)\s*({_DATE}|{_PRESENT})", re.IGNORECASE)
+SINGLE_DATE = re.compile(rf"\b{_DATE}\b", re.IGNORECASE)
+
+
+def parse_date(text: str) -> date | None:
+    """'Jun 2023' -> 2023-06-01;  '06/2023' -> 2023-06-01;  '2023' -> 2023-01-01;  'Present' -> None"""
+    text = text.strip().lower().replace(",", " ")
+    if match := re.match(rf"({_MONTH})\s*(\d{{4}})", text):
+        return date(int(match.group(2)), MONTHS[match.group(1)[:3].rstrip(".")], 1)
+    if match := re.match(r"(\d{1,2})/(\d{4})", text):
+        month = int(match.group(1))
+        return date(int(match.group(2)), month, 1) if 1 <= month <= 12 else None
+    if match := re.match(r"(\d{4})", text):
+        return date(int(match.group(1)), 1, 1)
+    return None
+
+
+def find_date_range(text: str) -> tuple[date | None, date | None, str | None]:
+    """Find "start - end" in a line. Returns (start, end, the matched text). End is None for "Present"."""
+    match = DATE_RANGE.search(text)
+    if match:
+        return parse_date(match.group(1)), parse_date(match.group(2)), match.group(0)
+    match = SINGLE_DATE.search(text)
+    if match and (YEAR.search(match.group(0))):
+        return parse_date(match.group(0)), None, match.group(0)
+    return None, None, None
+
+
+def is_bullet(text: str) -> bool:
+    return bool(BULLET.match(text))
+
+
+def strip_bullet(text: str) -> str:
+    return BULLET.sub("", text).strip()
+
+
+def _iso(value: date | None) -> str | None:
+    return value.isoformat() if value else None
+
+
+# --- Contact details (the header) --------------------------------------------
+
+
+def extract_contact(header: list[Line], full_text: str) -> dict:
+    """Name, e-mail, phone and profile links. Looks in the header first, then everywhere."""
+    header_text = "\n".join(line.text for line in header)
+    search_in = header_text if EMAIL.search(header_text) else full_text
+
+    email = EMAIL.search(search_in)
+    phone = _find_phone(header_text) or _find_phone(full_text[:1500])
+    links = [m.group(0) for m in URL.finditer(search_in) if not EMAIL.search(m.group(0))]
+    # A URL match can also be part of an e-mail address; drop pieces of the e-mail.
+    if email:
+        links = [link for link in links if link not in email.group(0)]
+    linkedin = next((link for link in links if "linkedin" in link.lower()), None)
+    github = next((link for link in links if "github" in link.lower()), None)
+    website = next(
+        (link for link in links if link not in (linkedin, github) and "." in link and len(link) > 6), None
+    )
+
+    name, name_confidence = _find_name(header)
+    return {
+        "name": name,
+        "email": email.group(0) if email else None,
+        "phone": phone,
+        "linkedin": linkedin,
+        "github": github,
+        "website": website,
+        "confidence": {
+            "name": name_confidence,
+            "email": 0.99 if email else 0.0,
+            "phone": 0.9 if phone else 0.0,
+            "linkedin": 0.95 if linkedin else 0.0,
+            "github": 0.95 if github else 0.0,
+            "website": 0.6 if website else 0.0,
+        },
+    }
+
+
+def _find_phone(text: str) -> str | None:
+    for match in PHONE.finditer(text):
+        digits = re.sub(r"\D", "", match.group(0))
+        # A phone number has 10 to 13 digits; "2020 2024" (two years) is not one.
+        if 10 <= len(digits) <= 13 and not re.fullmatch(r"(19|20)\d\d(19|20)\d\d", digits):
+            return " ".join(match.group(0).split())
+    return None
+
+
+def _find_name(header: list[Line]) -> tuple[str | None, float]:
+    """The student's name is normally the first, largest line at the top of page one."""
+    candidates = [
+        line for line in header[:6]
+        if not EMAIL.search(line.text) and not re.search(r"\d{4}", line.text) and "http" not in line.text
+    ]
+    if not candidates:
+        return None, 0.0
+    # Prefer the largest text near the top.
+    top = max(candidates[:3], key=lambda line: line.size)
+    name = re.split(r"[|,•·]", top.text)[0].strip()
+    words = name.split()
+    if not (1 <= len(words) <= 5 and all(re.fullmatch(r"[A-Za-z.'-]+", w) for w in words)):
+        return None, 0.0
+    name = name.title() if name.isupper() else name
+    # spaCy agreeing that it is a person's name raises our confidence.
+    return name, 0.9 if entities(name, "PERSON") else 0.7
+
+
+# --- Education ---------------------------------------------------------------
+
+_INSTITUTION_WORDS = re.compile(
+    r"\b(university|college|institute|institution|school|academy|vidyalaya|vidyapith|polytechnic|iit|nit|iiit|bits)\b",
+    re.IGNORECASE,
+)
+_DEGREE = re.compile(
+    r"\b(b\.?\s?tech|m\.?\s?tech|b\.?\s?e\.?|m\.?\s?e\.?|b\.?\s?sc|m\.?\s?sc|bca|mca|mba|bba|b\.?\s?com|ph\.?\s?d|"
+    r"diploma|bachelor[a-z]*|master[a-z]*|higher secondary|senior secondary|secondary|hsc|ssc|"
+    r"class\s*(?:x|xii|10|12)(?:th)?|(?:10|12)th|cbse|icse|isc|wbbse|wbchse)\b",
+    re.IGNORECASE,
+)
+_CGPA = re.compile(r"(?:c?gpa|cgpa|sgpa|dgpa)\s*[:\-]?\s*(\d{1,2}(?:\.\d{1,2})?)(?:\s*/\s*(10|4))?", re.IGNORECASE)
+_CGPA_AFTER = re.compile(r"(\d{1,2}\.\d{1,2})\s*/\s*10\b|(\d{1,2}\.\d{1,2})\s*(?:c?gpa|cgpa)", re.IGNORECASE)
+_PERCENT = re.compile(r"(\d{2}(?:\.\d{1,2})?)\s*%")
+
+
+def extract_education(lines: list[Line]) -> list[dict]:
+    """One entry per institution or degree, with years and CGPA / percentage."""
+    entries: list[dict] = []
+    current: dict | None = None
+    for line in lines:
+        text = strip_bullet(line.text)
+        if not text:
+            continue
+        institution = _institution_in(text)
+        degree = _DEGREE.search(text)
+        # A new institution or a second degree means a new entry has started.
+        starts_new = current is None or (institution and current["institution"]) or (
+            degree and current["degree"] and not institution
+        )
+        if starts_new and (institution or degree or current is None):
+            current = {
+                "institution": None, "degree": None, "start_year": None, "end_year": None,
+                "score": None, "score_type": None, "confidence": 0.6,
+            }
+            entries.append(current)
+        assert current is not None
+        if institution and not current["institution"]:
+            current["institution"] = institution
+            current["confidence"] = 0.85
+        if degree and not current["degree"]:
+            current["degree"] = _degree_text(text, degree, institution)
+        years = [int(y) for y in YEAR.findall(text)]
+        if years:
+            if len(years) >= 2:
+                current["start_year"], current["end_year"] = years[0], years[-1]
+            else:
+                current["end_year"] = current["end_year"] or years[0]
+        if current["score"] is None:
+            current["score"], current["score_type"] = _score_in(text)
+    # Drop lines that were neither an institution nor a degree.
+    return [e for e in entries if e["institution"] or e["degree"]]
+
+
+def _institution_in(text: str) -> str | None:
+    """The part of the line that names the school or college."""
+    if not _INSTITUTION_WORDS.search(text):
+        # No keyword such as "College": ask spaCy, but only on lines without a degree,
+        # because spaCy often mistakes "Class XII" or "CBSE" for an organisation.
+        if _DEGREE.search(text):
+            return None
+        orgs = entities(text, "ORG")
+        return orgs[0] if orgs else None
+    # Split the line on common separators and keep the piece with the keyword.
+    for part in re.split(r"\s+[|–—-]\s+|,\s+(?=[A-Z])|\t|\s{3,}", text):
+        if _INSTITUTION_WORDS.search(part):
+            return _clean(YEAR.sub("", DATE_RANGE.sub("", part)))
+    return _clean(text)
+
+
+def _degree_text(text: str, match: re.Match, institution: str | None) -> str:
+    """The degree part of a line, e.g. 'B.Tech in Information Technology'."""
+    piece = text
+    if institution and institution in piece:
+        piece = piece.replace(institution, " ")
+    for pattern in (DATE_RANGE, _CGPA, _CGPA_AFTER, _PERCENT, YEAR):
+        piece = pattern.sub(" ", piece)
+    parts = [p.strip(" ,|-–") for p in re.split(r"\s+[|–—]\s+|\s{3,}|\t", piece)]
+    for part in parts:
+        if _DEGREE.search(part):
+            part = re.sub(r"\(\s*\)", "", part)  # brackets left empty after removing a year
+            return " ".join(part.split())
+    return match.group(0)
+
+
+def _score_in(text: str) -> tuple[float | None, str | None]:
+    if match := _CGPA.search(text):
+        return float(match.group(1)), "cgpa"
+    if match := _CGPA_AFTER.search(text):
+        return float(match.group(1) or match.group(2)), "cgpa"
+    if match := _PERCENT.search(text):
+        return float(match.group(1)), "percentage"
+    return None, None
+
+
+# --- Skills section ----------------------------------------------------------
+
+
+def extract_skills(lines: list[Line], full_text: str) -> list[dict]:
+    """Skills listed in the skills section, plus known skills mentioned elsewhere."""
+    found: dict[str, dict] = {}
+    for line in lines:
+        text = strip_bullet(line.text)
+        # "Languages: Python, Java" -> drop the label before the colon.
+        if ":" in text:
+            text = text.split(":", 1)[1]
+        for piece in re.split(r"[,|;•·/]|\s{2,}|\band\b", text):
+            piece = piece.strip(" .()")
+            if not piece or len(piece) > 40 or len(piece.split()) > 4:
+                continue
+            name, known = normalise_skill(piece)
+            if name.lower() not in found:
+                found[name.lower()] = {
+                    "name": name,
+                    "known": known,
+                    "source": "skills_section",
+                    "confidence": 0.95 if known else 0.5,
+                }
+    # Known skills used in projects or experience but not listed under "Skills".
+    for name in sorted(skills_mentioned(full_text)):
+        if name.lower() not in found:
+            found[name.lower()] = {"name": name, "known": True, "source": "mentioned", "confidence": 0.75}
+    return list(found.values())
+
+
+# --- Projects, experience and other lists of entries -------------------------
+
+
+def _group_entries(lines: list[Line]) -> list[tuple[list[Line], list[str]]]:
+    """Group lines into entries: (title lines, description lines).
+
+    An entry starts with one or more non-bullet lines (the title, company, dates)
+    followed by bullet points. A new non-bullet line after bullets, or a bold line,
+    starts the next entry.
+    """
+    groups: list[tuple[list[Line], list[str]]] = []
+    for line in lines:
+        text = line.text.strip()
+        if not text:
+            continue
+        bullet = is_bullet(text)
+        if bullet:
+            if not groups:
+                groups.append(([], []))
+            groups[-1][1].append(strip_bullet(text))
+            continue
+        current = groups[-1] if groups else None
+        title_like = line.bold or (len(text.split()) <= 14 and not text.endswith("."))
+        if current is None or (current[1] and title_like) or (line.bold and current[0] and not current[0][-1].bold):
+            groups.append(([line], []))
+        elif current[1]:
+            # A wrapped bullet point continues on the next line.
+            current[1][-1] += " " + text
+        elif len(current[0]) < 3 and title_like:
+            current[0].append(line)
+        else:
+            current[1].append(text)
+    return groups
+
+
+_TECH_LABEL = re.compile(r"^(?:tech(?:nologies|nology)?(?:\s*stack)?|tools(?:\s*used)?|built\s*with|stack|skills\s*used)\s*[:\-–]\s*(.+)$", re.IGNORECASE)
+
+
+def extract_projects(lines: list[Line]) -> list[dict]:
+    projects = []
+    for title_lines, description in _group_entries(lines):
+        if not title_lines:
+            if projects:
+                projects[-1]["description"] = _join(projects[-1]["description"], description)
+            continue
+        title = title_lines[0].text
+        tech_stack = None
+        # "Smart Attendance | Python, OpenCV | Jan 2024"
+        parts = [p.strip() for p in re.split(r"\s+[|–—]\s+|\s+-\s+", title) if p.strip()]
+        parts = [p for p in parts if not DATE_RANGE.fullmatch(p) and not SINGLE_DATE.fullmatch(p)]
+        if parts:
+            title = parts[0]
+            # The second piece is the tech stack if it is a list or starts with a known skill.
+            if len(parts) > 1 and ("," in parts[1] or normalise_skill(parts[1].split(",")[0])[1]):
+                tech_stack = parts[1]
+        # Extra lines under the title, or a "Tech stack:" bullet.
+        other_text = [line.text for line in title_lines[1:]]
+        kept = []
+        for text in other_text + description:
+            if match := _TECH_LABEL.match(text.strip()):
+                tech_stack = match.group(1).strip()
+            elif not (DATE_RANGE.fullmatch(text.strip()) or SINGLE_DATE.fullmatch(text.strip())):
+                kept.append(text)
+        projects.append({
+            "title": title.strip(" :"),
+            "description": "\n".join(kept) or None,
+            "tech_stack": tech_stack,
+            "confidence": 0.8 if title_lines[0].bold or kept else 0.6,
+        })
+    return projects
+
+
+_ROLE_WORDS = re.compile(
+    r"\b(intern|internship|trainee|developer|engineer|analyst|assistant|associate|consultant|lead|manager|"
+    r"designer|researcher|research|volunteer|apprentice|scientist|programmer|tester|member|coordinator|fellow)\b",
+    re.IGNORECASE,
+)
+
+
+def extract_experience(lines: list[Line]) -> list[dict]:
+    items = []
+    for title_lines, description in _group_entries(lines):
+        if not title_lines:
+            if items:
+                items[-1]["description"] = _join(items[-1]["description"], description)
+            continue
+        header = "  |  ".join(line.text for line in title_lines)
+        start, end, date_text = find_date_range(header)
+        if date_text:
+            header = header.replace(date_text, " ")
+        role, organization, confidence = _role_and_organization(header)
+        items.append({
+            "organization": organization,
+            "role_title": role,
+            "start_date": _iso(start),
+            "end_date": _iso(end),
+            "description": "\n".join(description) or None,
+            "confidence": confidence,
+        })
+    return [item for item in items if item["organization"] or item["role_title"]]
+
+
+def _role_and_organization(header: str) -> tuple[str | None, str | None, float]:
+    """Split a header like 'Software Intern, Acme Pvt Ltd' or 'Acme | Web Developer Intern'."""
+    if " at " in header:
+        role, organization = header.split(" at ", 1)
+        return _clean(role), _clean(organization), 0.85
+    parts = [_clean(p) for p in re.split(r"\s+[|–—@]\s+|,\s+|\s+-\s+|\s{3,}|\t", header)]
+    parts = [p for p in parts if p]
+    if not parts:
+        return None, None, 0.3
+    role = next((p for p in parts if _ROLE_WORDS.search(p)), None)
+    others = [p for p in parts if p != role]
+    # spaCy's organisation detector helps pick the company among the other pieces.
+    orgs = set(entities(header, "ORG"))
+    organization = next((p for p in others if any(o in p or p in o for o in orgs)), None)
+    if organization is None and others:
+        # No organisation recognised: keep all the remaining pieces, e.g. "Data Lab, ABC College".
+        organization = ", ".join(others)
+    confidence = 0.8 if role and organization else 0.5
+    return role, organization, confidence
+
+
+def _clean(text: str | None) -> str | None:
+    text = " ".join((text or "").split()).strip(" ,|-–—:")
+    return text or None
+
+
+def _join(existing: str | None, more: list[str]) -> str | None:
+    lines = ([existing] if existing else []) + more
+    return "\n".join(lines) or None
+
+
+# --- Certifications and achievements -----------------------------------------
+
+_ISSUERS = [
+    "Coursera", "Udemy", "NPTEL", "edX", "Google", "AWS", "Amazon", "Microsoft", "IBM", "Cisco", "Oracle",
+    "HackerRank", "LinkedIn Learning", "freeCodeCamp", "Meta", "Infosys Springboard", "Great Learning",
+    "Simplilearn", "Kaggle", "DataCamp", "Udacity", "Red Hat", "Salesforce", "MongoDB", "Swayam",
+    "Internshala", "GeeksforGeeks", "Scaler", "Codecademy", "NVIDIA", "Deeplearning.ai",
+]
+
+
+def extract_certifications(lines: list[Line]) -> list[dict]:
+    items = []
+    for line in lines:
+        text = strip_bullet(line.text)
+        if not text:
+            continue
+        if items and not is_bullet(line.text) and text[:1].islower():
+            items[-1]["name"] += " " + text  # wrapped line
+            continue
+        start, _, date_text = find_date_range(text)
+        if date_text:
+            text = _clean(text.replace(date_text, " ")) or ""
+        name, issuer = text, None
+        if match := re.search(r"\s(?:by|from|[-–—|])\s+([^|–—-]+)$", text):
+            name, issuer = text[: match.start()], match.group(1)
+        elif match := re.search(r"\(([^)]+)\)\s*$", text):
+            name, issuer = text[: match.start()], match.group(1)
+        else:
+            issuer = next((i for i in _ISSUERS if re.search(rf"\b{re.escape(i)}\b", text, re.IGNORECASE)), None)
+        name = _clean(name)
+        if not name:
+            continue
+        items.append({
+            "name": name,
+            "issuer": _clean(issuer),
+            "issue_date": _iso(start),
+            "confidence": 0.85 if issuer else 0.65,
+        })
+    return items
+
+
+def extract_achievements(lines: list[Line]) -> list[dict]:
+    items: list[dict] = []
+    for line in lines:
+        text = strip_bullet(line.text)
+        if not text:
+            continue
+        if items and not is_bullet(line.text) and text[:1].islower():
+            items[-1]["text"] += " " + text  # a long point wrapped onto the next line
+        else:
+            items.append({"text": text, "confidence": 0.8})
+    return items

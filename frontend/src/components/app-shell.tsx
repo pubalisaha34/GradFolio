@@ -40,7 +40,7 @@ const NAV_ITEMS: Record<Role, NavItem[]> = {
   student: [
     { label: "Dashboard", href: "/student", icon: LayoutDashboard },
     { label: "My profile", href: "/student/profile", icon: UserIcon },
-    { label: "Resume analysis", href: "#", icon: FileText, comingSoon: true },
+    { label: "Resume analysis", href: "/student/resume", icon: FileText },
     { label: "Jobs and matches", href: "#", icon: Briefcase, comingSoon: true },
     { label: "Applications", href: "#", icon: ClipboardList, comingSoon: true },
     { label: "Notifications", href: "#", icon: Bell, comingSoon: true },

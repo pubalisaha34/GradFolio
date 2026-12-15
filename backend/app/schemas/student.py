@@ -145,7 +145,7 @@ class StudentDashboard(BaseModel):
     graduation_year: int | None
     cgpa: Decimal | None
     profile_completeness: ProfileCompleteness
-    # Filled in once resume analysis (module 4) exists.
+    # From the newest resume analysis (module 4); None until a resume has been verified.
     resume_quality_score: Decimal | None = None
     ats_score: Decimal | None = None
     active_applications: int
