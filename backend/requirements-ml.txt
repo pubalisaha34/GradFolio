@@ -1,0 +1,16 @@
+# OPTIONAL: the sentence-embedding model used by job matching (app/matching/semantic.py).
+#
+#   pip install -r requirements-ml.txt
+#
+# Without these packages GradFolio still works: matching uses its built-in
+# word-overlap fallback instead (and says so in every match explanation).
+#
+# Sizes: the CPU-only build of PyTorch is about 200 MB to download (~800 MB installed);
+# the all-MiniLM-L6-v2 model itself is about 90 MB and is downloaded once, on first use
+# (or ahead of time with `python -m scripts.download_model`).
+#
+# The extra index below gives the CPU-only PyTorch build. The default PyPI build includes
+# GPU (CUDA) libraries of several GB that GradFolio does not need.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.15.0
+sentence-transformers==6.3.0

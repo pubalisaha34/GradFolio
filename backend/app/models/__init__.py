@@ -19,7 +19,7 @@ from app.models.enums import (
     Role,
     RoundResult,
 )
-from app.models.job import Job, JobMatchResult, JobRequirement
+from app.models.job import Job, JobMatchResult, JobRequirement, job_department
 from app.models.resume import Resume, ResumeAnalysis
 from app.models.student import Certification, Experience, Project, StudentProfile
 from app.models.user import Notification, User
@@ -56,6 +56,7 @@ __all__ = [
     "StudentProfile",
     "User",
     "application_round",
+    "job_department",
     "project_skill",
     "student_skill",
 ]

@@ -7,7 +7,7 @@ Interactive docs:  http://localhost:8000/docs
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import admin, auth, domains, meta, resumes, students
+from app.api.routes import admin, applications, auth, domains, jobs, meta, recruiter_jobs, resumes, students
 from app.core.config import get_settings
 
 settings = get_settings()
@@ -23,5 +23,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for router in (meta.router, auth.router, students.router, resumes.router, admin.router, domains.router):
+for router in (
+    meta.router,
+    auth.router,
+    students.router,
+    resumes.router,
+    admin.router,
+    domains.router,  # domain readiness
+    recruiter_jobs.router,  # recruiter job postings
+    jobs.router,  # jobs, match scores and applying, for students
+    applications.router,  # the student's own applications
+):
     app.include_router(router, prefix=settings.api_prefix)

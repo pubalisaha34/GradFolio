@@ -6,8 +6,17 @@ ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 
 WORKDIR /app
 
-COPY requirements.txt .
+COPY requirements.txt requirements-ml.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
+
+# Optional sentence-embedding model support for job matching (CPU-only PyTorch, ~200 MB
+# download). Build with `--build-arg INSTALL_ML=false` to skip it; matching then uses its
+# built-in fallback. If the install fails (e.g. no network), the build still succeeds.
+ARG INSTALL_ML=true
+RUN if [ "$INSTALL_ML" = "true" ]; then \
+      pip install --no-cache-dir -r requirements-ml.txt \
+      || echo "WARNING: ML extras not installed; job matching will use the word-overlap fallback"; \
+    fi
 
 COPY . .
 

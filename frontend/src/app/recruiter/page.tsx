@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
+
 import { PageHeader } from "@/components/app-shell";
 import { Card, CardContent } from "@/components/ui/card";
 import { useAuth } from "@/lib/auth";
 
-/** Placeholder: job posting and the ranked applicant list come in a later step. */
+/** Recruiter home. Job posting is under /recruiter/jobs; the ranked applicant list is a separate screen. */
 export default function RecruiterHome() {
   const { user } = useAuth();
   return (
@@ -13,7 +15,11 @@ export default function RecruiterHome() {
       <div className="p-8">
         <Card>
           <CardContent className="text-muted-foreground">
-            Posting jobs and reviewing ranked applicants will be available here in a later version.
+            Post and manage your jobs under{" "}
+            <Link href="/recruiter/jobs" className="text-primary hover:underline">
+              Jobs
+            </Link>
+            . Students see their eligibility and match score for every open job.
           </CardContent>
         </Card>
       </div>

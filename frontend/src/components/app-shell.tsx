@@ -43,13 +43,13 @@ const NAV_ITEMS: Record<Role, NavItem[]> = {
     { label: "My profile", href: "/student/profile", icon: UserIcon },
     { label: "Resume analysis", href: "/student/resume", icon: FileText },
     { label: "Domain readiness", href: "/student/readiness", icon: Target },
-    { label: "Jobs and matches", href: "#", icon: Briefcase, comingSoon: true },
-    { label: "Applications", href: "#", icon: ClipboardList, comingSoon: true },
+    { label: "Jobs and matches", href: "/student/jobs", icon: Briefcase },
+    { label: "Applications", href: "/student/applications", icon: ClipboardList },
     { label: "Notifications", href: "#", icon: Bell, comingSoon: true },
   ],
   recruiter: [
     { label: "Dashboard", href: "/recruiter", icon: LayoutDashboard },
-    { label: "Jobs", href: "#", icon: Briefcase, comingSoon: true },
+    { label: "Jobs", href: "/recruiter/jobs", icon: Briefcase },
     { label: "Applicants", href: "#", icon: Users, comingSoon: true },
   ],
   placement_cell: [

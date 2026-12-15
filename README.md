@@ -10,10 +10,11 @@ GradFolio is one web application for four kinds of users: **students**, **recrui
 gradfolio/
 ├── backend/            FastAPI + SQLAlchemy + PostgreSQL (the API)
 │   ├── app/
-│   │   ├── api/        routes (auth, students, admin) and shared dependencies (login, role checks)
+│   │   ├── api/        routes (auth, students, resumes, jobs, applications, admin) and shared dependencies
 │   │   ├── core/       settings, password hashing, JWT
 │   │   ├── db/         database engine, session, base model class
 │   │   ├── domains/    domain readiness: the nine competency frameworks (JSON) and the scoring engine
+│   │   ├── matching/   job matching: skill taxonomy, semantic similarity (MiniLM), weighted match score
 │   │   ├── models/     one table per entity in the ER design (project guide, section 11)
 │   │   ├── resume/     resume intelligence: PDF reading, section detection, field extraction, scoring
 │   │   ├── schemas/    request / response shapes (Pydantic)
@@ -23,7 +24,7 @@ gradfolio/
 │   └── tests/          pytest tests; tests/samples/ has sample resume PDFs
 ├── frontend/           Next.js + Tailwind CSS + shadcn/ui (the web app)
 │   └── src/
-│       ├── app/        pages: /login, /register, /student, /student/profile, /student/resume, /student/readiness, /recruiter, /placement-cell, /admin
+│       ├── app/        pages: /login, /register, /student (+ /profile, /resume, /readiness, /jobs, /applications), /recruiter (+ /jobs), /placement-cell, /admin
 │       ├── components/ shared UI (sidebar shell, score ring) and shadcn/ui components in components/ui
 │       └── lib/        API client, login state (useAuth), data loading hook
 └── docker-compose.yml  runs PostgreSQL, the backend and the frontend together (MinIO optional)
@@ -45,9 +46,12 @@ parsing and indicative scoring.
 | Review screen | `/student/resume` (mockup 2): edit what was extracted, with a confidence badge per field, then save it to the profile |
 | Resume scores | Indicative Resume Quality Score and ATS-style score, with a pass/fix list and suggestions. Weights are configurable |
 | Domain readiness | Indicative readiness for nine career domains from documented evidence, with per-competency evidence, strengths, gaps and next steps (`/student/readiness`, top domains on the dashboard). Frameworks are configurable. See [Domain readiness module](#domain-readiness-module) |
+| Recruiter jobs | `/recruiter/jobs`: post, edit, open/close and delete jobs with required and preferred skills, eligibility rules (minimum CGPA, departments, graduation year, backlogs), experience wanted and valued certifications. Skills can be suggested from the description |
+| Job matching | Eligibility gate first, then an explainable Job Match Score per student and job: skills through the skill taxonomy (matched, related, missing), semantic similarity with Sentence Transformers all-MiniLM-L6-v2, and configurable weights. See [Job matching module](#job-matching-module) |
+| Student jobs | `/student/jobs`: open jobs with eligibility shown separately from the match score, the full explanation, and Apply. `/student/applications`: status and withdraw |
 | Placement cell | List of registered students |
 | Admin | List of users; create accounts of any role through the API |
-| Not built yet | Job matching and ranking, recruiter job posting, drives, interviews, offers, reports, OCR for scanned resumes. The dashboard shows empty states for these |
+| Not built yet | Recruiter applicant ranking, drives, interviews, offers, reports, OCR for scanned resumes |
 
 ## Running it with Docker (easiest)
 
@@ -94,6 +98,10 @@ To try the resume module, log in as `student@gradfolio.dev`, open **Resume analy
 one of the sample PDFs from `backend/tests/samples/` (download it from the codespace's file explorer
 with right-click > Download, or use your own resume).
 
+The first time a student opens **Jobs and matches**, the backend downloads the matching model
+(about 90 MB), so that page can take up to a minute once. If the download is blocked, matching
+uses the built-in fallback instead.
+
 If you stop the codespace (or it times out), your files and database are kept. When you open
 it again, run `docker compose up -d` to start the app again.
 
@@ -114,6 +122,9 @@ alembic upgrade head                 # create the tables
 python -m scripts.seed               # optional demo data
 uvicorn app.main:app --reload        # http://localhost:8000/docs
 ```
+
+Optional, for semantic matching with the MiniLM model: `pip install -r requirements-ml.txt`
+(without it, matching uses the built-in fallback).
 
 Without Docker, uploaded resumes are saved in `backend/storage/` (set by `STORAGE_BACKEND=local`
 and `LOCAL_STORAGE_DIR` in `.env`). The spaCy English model is installed by `requirements.txt`.
@@ -172,6 +183,14 @@ All routes are under `/api`. The full, interactive list is at http://localhost:8
 | `GET /students/me/domain-readiness` | student | Readiness for every domain from the current profile (nothing saved) |
 | `POST /students/me/domain-readiness` | student | The same, saved as a snapshot (one row per domain) |
 | `GET /students/me/domain-readiness/history` | student | Saved snapshots, newest first |
+| `GET`, `POST /recruiter/jobs` | recruiter | The company's jobs, or post a new one |
+| `GET`, `PUT`, `DELETE /recruiter/jobs/{id}` | recruiter | Read, replace or delete a job (jobs with applicants can only be closed) |
+| `POST /recruiter/jobs/extract-skills` | recruiter | Known skills mentioned in a job description |
+| `GET /jobs` | student | Open jobs with eligibility and match score (recomputed and stored on every call) |
+| `GET /jobs/{id}` | student | One job with the full match explanation |
+| `POST /jobs/{id}/apply` | student | Apply; the match result at that moment is frozen with the application |
+| `GET /students/me/applications` | student | Own applications with the match score at application time |
+| `POST /students/me/applications/{id}/withdraw` | student | Withdraw (while applied or shortlisted) |
 | `GET /students` | placement cell, admin | All students |
 | `GET`, `POST /admin/users` | admin | List or create user accounts |
 
@@ -250,6 +269,44 @@ the backend refuses to start scoring with a clear error otherwise. `sources` lim
 competency's evidence may come from (for example "Cloud certifications" only counts
 certifications). Restart the backend, then run `python -m scripts.seed` to update the
 `domains` tables (it is safe to run again; existing demo data is left alone).
+
+## Job matching module
+
+Job matching follows DFD process 6.0 from the project guide. The code is in
+`backend/app/matching/` (pure logic) and `backend/app/services/matching.py` (database side).
+
+| Step | Where | What it does |
+| --- | --- | --- |
+| 6.1 Job description | `/recruiter/jobs`, `app/services/jobs.py` | Required and preferred skills are normalised through the skill taxonomy ("ReactJS" becomes "React"); "Suggest skills" finds known skills in the description |
+| 6.2 Eligibility gate | `app/services/eligibility.py` | Minimum CGPA, maximum active backlogs, eligible departments and graduation year, from the verified profile. A student who fails is stored with the reasons and is **never scored** |
+| 6.3 Skill match | `matching/taxonomy.py`, `skill_families.json` | Each job skill is *matched* (same canonical skill, exact or alias, credit 1), *partly matched* (a related skill: same family such as Flask for Django, or one that implies it such as React for JavaScript; credit 0.5) or *missing* (0). Preferred skills count half as much as required ones |
+| 6.4 Semantic similarity | `matching/semantic.py` | Projects, experience and certifications are compared with the job text by meaning: Sentence Transformers **all-MiniLM-L6-v2** turns each text into a 384-number embedding, compared with cosine similarity, `cos(A, B) = A·B / (|A| × |B|)` |
+| 6.5 Weighted score | `matching/engine.py`, `match_weights.json` | Six parts, each 0 to 100, combined as a weighted average |
+| 6.6 Explanation | stored in `job_match_results` | Matched, partly matched and missing skills, relevant projects, every part's score and contribution, and suggestions |
+
+**Weights.** Defaults in `backend/app/matching/match_weights.json` (illustrative, to be tuned during
+testing): skills 30, projects 20, experience 15, education 15, certifications 10, resume quality 10.
+Match = Σ(weight × part) / Σ(weights), so it stays on a 0 to 100 scale. If a job lists no skills,
+that part is left out and the others share its weight. To change them, edit the file (or copy it and
+set `MATCH_WEIGHTS_PATH`), change its `version`, and restart the backend. Every stored result records
+the weights version used. Related-skill groups are in `skill_families.json`.
+
+**The model.** all-MiniLM-L6-v2 has about 22 million parameters, runs on a normal CPU and is about
+**90 MB** to download. It needs the optional packages in `backend/requirements-ml.txt`
+(sentence-transformers and a CPU-only PyTorch, about 200 MB to download, ~800 MB installed). The
+Docker image installs them by default (`--build-arg INSTALL_ML=false` skips them). The model is loaded
+**lazily**: nothing happens at start-up; the first match downloads it once (kept in the `modelcache`
+volume) and keeps it in memory, and embeddings are cached. To download it ahead of time:
+`docker compose exec backend python -m scripts.download_model`.
+
+**Fallback.** If the packages are missing, the model cannot be downloaded (no internet), or
+`SEMANTIC_BACKEND=lexical`, matching uses a built-in word-overlap method (skill spellings normalised,
+common words removed, same cosine formula). It never fails but only sees shared words, not meaning.
+The tests and CI use it, so they need no download. Each explanation says which method was used.
+
+**Stored results.** Each time a student opens the job list or a job, their results are recomputed from
+the current profile and saved in `job_match_results`. When they apply, that row is frozen as the
+application's snapshot (`applications.match_id`), so what the recruiter sees stays auditable.
 
 ## Security notes
 

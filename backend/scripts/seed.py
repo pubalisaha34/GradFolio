@@ -28,13 +28,14 @@ from app.models import (
     Company,
     Department,
     Job,
-    JobStatus,
     Project,
     RecruiterProfile,
     Role,
     StudentProfile,
     User,
 )
+from app.schemas.job import JobIn
+from app.services.jobs import apply_job_form
 from app.services.skills import get_or_create_skills
 
 DEMO_PASSWORD = "Password123"
@@ -81,33 +82,38 @@ def seed() -> None:
         )
         db.add(recruiter)
 
-        # --- Open jobs (to show eligible / not eligible on the dashboard) ---
-        db.add_all(
-            [
-                Job(
-                    company=acme,
-                    recruiter=recruiter.recruiter_profile,
-                    title="Software Engineer, Graduate",
-                    description="Build and maintain web services.",
-                    min_cgpa=Decimal("7.0"),
-                    max_active_backlogs=0,
-                    eligible_grad_year=2026,
-                    status=JobStatus.OPEN,
-                ),
-                Job(
-                    company=northwind,
-                    title="Data Analyst",
-                    min_cgpa=Decimal("6.5"),
-                    status=JobStatus.OPEN,
-                ),
-                Job(
-                    company=zenith,
-                    title="ML Engineer Trainee",
-                    min_cgpa=Decimal("8.5"),
-                    status=JobStatus.OPEN,
-                ),
-            ]
-        )
+        # --- Open jobs, with skills (to show eligible / not eligible and match scores) ---
+        db.flush()  # the companies and departments need ids before the jobs refer to them
+        demo_jobs = [
+            (acme, recruiter.recruiter_profile, JobIn(
+                title="Software Engineer, Graduate",
+                description="Build and maintain web services and REST APIs in Python (FastAPI or Django) "
+                "with a React front end and PostgreSQL. You will write tests and deploy with Docker.",
+                location="Kolkata", ctc_lpa=Decimal("7.5"), status="open",
+                required_skills=["Python", "Django", "React", "SQL"], preferred_skills=["Docker", "Git"],
+                min_cgpa=Decimal("7.0"), max_active_backlogs=0, eligible_grad_year=2026,
+                eligible_department_ids=[departments[c].department_id for c in ("IT", "CSE")],
+                min_experience_months=2, preferred_certifications=["Cloud Practitioner"],
+            )),
+            (northwind, None, JobIn(
+                title="Data Analyst",
+                description="Clean and analyse business data, build dashboards in Power BI and present findings.",
+                location="Bengaluru", ctc_lpa=Decimal("6"), status="open",
+                required_skills=["SQL", "Excel", "Power BI"], preferred_skills=["Python", "Pandas"],
+                min_cgpa=Decimal("6.5"),
+            )),
+            (zenith, None, JobIn(
+                title="ML Engineer Trainee",
+                description="Train and evaluate deep learning models for computer vision with PyTorch.",
+                location="Remote", ctc_lpa=Decimal("9"), status="open",
+                required_skills=["Python", "PyTorch", "Machine Learning"], preferred_skills=["OpenCV"],
+                min_cgpa=Decimal("8.5"),
+            )),
+        ]
+        for company, owner, form in demo_jobs:
+            job = Job(company=company, recruiter=owner)
+            db.add(job)
+            apply_job_form(db, job, form)
 
         # --- A student with a partly filled profile -------------------------
         student = make_user("student@gradfolio.dev", Role.STUDENT)

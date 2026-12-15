@@ -57,6 +57,18 @@ class Settings(BaseSettings):
     # default file that ships with the code (app/domains/frameworks.json).
     domain_frameworks_path: str = ""
 
+    # --- Job matching (module 7, app/matching) ------------------------------
+    # JSON file with the weights of the Job Match Score. Empty means the default
+    # file that ships with the code (app/matching/match_weights.json).
+    match_weights_path: str = ""
+    # How text is compared by meaning:
+    #   "auto"        use the Sentence Transformers model if it can be loaded, else the fallback
+    #   "transformer" same as auto (the fallback still takes over if loading fails)
+    #   "lexical"     never load the model; use the built-in word-overlap fallback
+    semantic_backend: str = "auto"
+    # Sentence Transformers model name (downloaded once, about 90 MB, then cached).
+    semantic_model_name: str = "sentence-transformers/all-MiniLM-L6-v2"
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
