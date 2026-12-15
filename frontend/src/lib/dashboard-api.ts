@@ -61,6 +61,7 @@ export interface ApplicantRow {
   percentile: number | null;
   matched_skills: string[];
   missing_skills: string[];
+  required_skills_matched: number;
   required_skills_total: number;
   has_offer: boolean;
 }
@@ -89,6 +90,8 @@ export interface ApplicantDetail extends ApplicantRow {
   active_backlogs: number;
   skills: string[];
   partial_skills: string[];
+  /** The parts of the match score from the matching engine, e.g. Skills 80 (weight 30). */
+  score_parts: { label: string; score: number; weight: number | null }[];
   resume_quality_score: string | null;
   ats_score: string | null;
   projects: string[];

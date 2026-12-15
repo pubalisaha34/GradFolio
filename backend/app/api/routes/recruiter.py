@@ -52,7 +52,7 @@ from app.schemas.recruiter import (
 )
 from app.services.eligibility import check_eligibility
 from app.services.placement import check_drive_eligibility, eligibility_summary
-from app.services.ranking import match_for, rank_scores, skill_names
+from app.services.ranking import match_for, rank_scores, required_matched, score_parts, skill_names
 from app.services.resumes import latest_analysis
 
 router = APIRouter(prefix="/recruiter", tags=["recruiter"])
@@ -118,6 +118,12 @@ def ineligibility_reasons(application: Application) -> list[str]:
     return reasons
 
 
+def _job_eligibility(job: Job) -> str:
+    """The job's own rules as one readable line."""
+    codes = [d.code for d in job.eligible_departments]
+    return eligibility_summary(job.min_cgpa, job.max_active_backlogs, job.eligible_grad_year, codes)
+
+
 def _required_skill_count(job: Job) -> int:
     return sum(1 for r in job.requirements if r.requirement_type == RequirementType.REQUIRED)
 
@@ -176,6 +182,7 @@ def build_applicant_rows(db: Session, job: Job) -> list[ApplicantRow]:
                 percentile=None,
                 matched_skills=skill_names(match.matched_skills) if match else [],
                 missing_skills=skill_names(match.missing_skills) if match else [],
+                required_skills_matched=required_matched(match.matched_skills) if match else 0,
                 required_skills_total=required_total,
                 has_offer=a.offer is not None,
             )
@@ -280,7 +287,7 @@ def _job_rows(db: Session, recruiter: RecruiterProfile) -> list[RecruiterJob]:
                 title=job.title,
                 status=job.status,
                 drive_title=job.drive.title if job.drive else None,
-                eligibility=eligibility_summary(job.min_cgpa, job.max_active_backlogs, job.eligible_grad_year),
+                eligibility=_job_eligibility(job),
                 applicants=len(applications),
                 shortlisted=sum(
                     1
@@ -341,7 +348,7 @@ def list_applicants(
         job_id=job.job_id,
         job_title=job.title,
         company_name=job.company.name,
-        eligibility=eligibility_summary(job.min_cgpa, job.max_active_backlogs, job.eligible_grad_year),
+        eligibility=_job_eligibility(job),
         total=len(rows),
         eligible=eligible,
         ineligible=len(rows) - eligible,
@@ -359,8 +366,9 @@ def _detail(db: Session, application: Application, row: ApplicantRow) -> Applica
         email=student.email,
         active_backlogs=student.active_backlogs,
         skills=[s.canonical_name for s in student.skills],
-        # The matching engine may add "partial" matches (e.g. Flask ≈ Django); shown when present.
-        partial_skills=skill_names(getattr(match, "partial_skills", None)) if match else [],
+        # Related skills that count half, e.g. "Flask ≈ Django".
+        partial_skills=skill_names(match.partial_skills) if match else [],
+        score_parts=score_parts(match),
         resume_quality_score=analysis.quality_score if analysis else None,
         ats_score=analysis.ats_score if analysis else None,
         projects=[p.title for p in student.projects],

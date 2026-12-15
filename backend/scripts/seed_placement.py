@@ -5,13 +5,12 @@ Runs as part of `python -m scripts.seed` (after the basic demo accounts), or on 
     python -m scripts.seed_placement
 
 It adds: more students across all five departments, two more companies and a second
-recruiter, company profiles, required skills for the Acme job, applications with
-match scores, interview rounds, offers and three placement drives. It is safe to run
+recruiter, company profiles, applications with match scores, interview rounds, offers and three placement drives. It is safe to run
 more than once: if the "Bluepeak Systems" company already exists, it does nothing.
 
-About the match scores: they are made-up demo values written straight into
-`job_match_results`, so the ranked applicant list has something to show before the
-matching engine runs. When the engine computes real results, the newest ones are shown.
+Match scores are computed by the real matching engine (app/services/matching.py) for
+each demo application and frozen as the application's snapshot, as if the student had
+applied through the app.
 
 All names, companies and numbers are made up.
 """
@@ -31,26 +30,22 @@ from app.models import (
     DriveStatus,
     InterviewRound,
     Job,
-    JobMatchResult,
-    JobRequirement,
     JobStatus,
     Offer,
     OfferStatus,
     PlacementDrive,
     RecruiterProfile,
-    RequirementType,
     Role,
     RoundResult,
     StudentProfile,
     User,
     application_round,
 )
+from app.services.matching import refresh_match
 from app.services.skills import get_or_create_skills
 
 DEMO_PASSWORD = "Password123"
 MARKER_COMPANY = "Bluepeak Systems"
-
-ACME_REQUIRED = ["Python", "React", "SQL", "REST APIs", "Git", "HTML/CSS", "Docker", "Problem solving"]
 
 # (email name, full name, department, roll, cgpa, backlogs, skills, verified)
 STUDENTS = [
@@ -78,16 +73,18 @@ STUDENTS = [
      ["Python", "SQL", "Tableau", "Excel", "Statistics"], True),
 ]
 
-# Applications to the Acme "Software Engineer, Graduate" job: (student, status, demo match score)
+# Applications to the Acme "Software Engineer, Graduate" job. Some are not eligible on purpose
+# (Arjun: CGPA 6.4, Sneha: 2 active backlogs, Ishaan: ECE is not among the job's departments),
+# to show that ineligible applicants are listed with reasons and never ranked.
 ACME_APPLICANTS = [
-    ("Riya Sen", ApplicationStatus.SHORTLISTED, "86"),
-    ("Kabir Das", ApplicationStatus.SHORTLISTED, "83"),
-    ("Ananya Roy", ApplicationStatus.APPLIED, "79"),
-    ("Ishaan Ghosh", ApplicationStatus.APPLIED, "74"),
-    ("Meera Pal", ApplicationStatus.APPLIED, "71"),
-    ("Rohan Basu", ApplicationStatus.APPLIED, "68"),
-    ("Arjun Dey", ApplicationStatus.APPLIED, None),  # CGPA 6.4: not eligible, never ranked
-    ("Sneha Mitra", ApplicationStatus.APPLIED, None),  # 2 active backlogs: not eligible
+    ("Riya Sen", ApplicationStatus.SHORTLISTED),
+    ("Kabir Das", ApplicationStatus.SHORTLISTED),
+    ("Ananya Roy", ApplicationStatus.APPLIED),
+    ("Ishaan Ghosh", ApplicationStatus.APPLIED),
+    ("Meera Pal", ApplicationStatus.APPLIED),
+    ("Rohan Basu", ApplicationStatus.APPLIED),
+    ("Arjun Dey", ApplicationStatus.APPLIED),
+    ("Sneha Mitra", ApplicationStatus.APPLIED),
 ]
 
 # Northwind "Data Analyst": (student, status, offer CTC in LPA or None, offer status)
@@ -174,13 +171,6 @@ def seed_placement_demo() -> None:
         northwind_job = db.scalar(select(Job).where(Job.company_id == northwind.company_id))
         zenith_job = db.scalar(select(Job).where(Job.company_id == zenith.company_id))
 
-        required = get_or_create_skills(db, ACME_REQUIRED)
-        db.flush()
-        if not acme_job.requirements:
-            acme_job.requirements = [
-                JobRequirement(skill=s, requirement_type=RequirementType.REQUIRED, is_mandatory=False)
-                for s in required
-            ]
         db.add_all(
             [
                 Job(
@@ -240,26 +230,21 @@ def seed_placement_demo() -> None:
         acme_job.drive = acme_drive
         northwind_job.drive = northwind_drive
 
-        # --- Applications, demo match scores and rounds for Acme ------------------
-        required_names = [s.canonical_name for s in required]
-        acme_apps: dict[str, Application] = {}
-        for i, (name, app_status, score) in enumerate(ACME_APPLICANTS):
-            student = students[name]
+        # --- Applications with real match scores, and rounds for Acme -----------
+        def add_application(job: Job, student: StudentProfile, app_status: ApplicationStatus, days_ago: float):
+            """Apply like the app does: score now, and freeze that result as the application's snapshot."""
+            result = refresh_match(db, student, job)
             application = Application(
-                job=acme_job, student=student, status=app_status, applied_at=now - timedelta(days=6, hours=i)
+                job=job, student=student, status=app_status, match_id=result.match_id,
+                applied_at=now - timedelta(days=days_ago),
             )
-            if score is not None:
-                have = {s.canonical_name for s in student.skills}
-                application.match = JobMatchResult(
-                    student_id=student.student_id,
-                    job_id=acme_job.job_id,
-                    is_eligible=True,
-                    overall_score=Decimal(score),
-                    matched_skills=[s for s in required_names if s in have],
-                    missing_skills=[s for s in required_names if s not in have],
-                )
             db.add(application)
-            acme_apps[name] = application
+            return application
+
+        db.flush()
+        acme_apps: dict[str, Application] = {}
+        for i, (name, app_status) in enumerate(ACME_APPLICANTS):
+            acme_apps[name] = add_application(acme_job, students[name], app_status, 6 + i / 24)
         db.flush()
 
         aptitude = InterviewRound(
@@ -290,26 +275,13 @@ def seed_placement_demo() -> None:
 
         # --- Northwind: a finished hiring with offers -----------------------------
         for i, (name, app_status, ctc, offer_status) in enumerate(NORTHWIND_APPLICANTS):
-            application = Application(
-                job=northwind_job,
-                student=students[name],
-                status=app_status,
-                applied_at=now - timedelta(days=12, hours=i),
-            )
+            application = add_application(northwind_job, students[name], app_status, 12 + i / 24)
             if ctc is not None:
                 application.offer = Offer(ctc_lpa=Decimal(ctc), joining_date=date(2027, 7, 1), status=offer_status)
-            db.add(application)
 
         # --- Zenith: one application, plus an offer from Zenith for Aditya ---------
-        db.add(
-            Application(
-                job=zenith_job,
-                student=students["Aditya Bose"],
-                status=ApplicationStatus.SELECTED,
-                applied_at=now - timedelta(days=9),
-                offer=Offer(ctc_lpa=Decimal("24.00"), joining_date=date(2027, 7, 15), status=OfferStatus.ACCEPTED),
-            )
-        )
+        zenith_app = add_application(zenith_job, students["Aditya Bose"], ApplicationStatus.SELECTED, 9)
+        zenith_app.offer = Offer(ctc_lpa=Decimal("24.00"), joining_date=date(2027, 7, 15), status=OfferStatus.ACCEPTED)
 
         db.commit()
         print("Placement demo data created (students, applications, drives, rounds and offers).")

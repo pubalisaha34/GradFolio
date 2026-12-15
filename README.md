@@ -10,7 +10,7 @@ GradFolio is one web application for four kinds of users: **students**, **recrui
 gradfolio/
 ├── backend/            FastAPI + SQLAlchemy + PostgreSQL (the API)
 │   ├── app/
-│   │   ├── api/        routes (auth, students, resumes, jobs, applications, admin) and shared dependencies
+│   │   ├── api/        routes (auth, students, resumes, domains, jobs, applications, recruiter, placement, admin) and shared dependencies
 │   │   ├── core/       settings, password hashing, JWT
 │   │   ├── db/         database engine, session, base model class
 │   │   ├── domains/    domain readiness: the nine competency frameworks (JSON) and the scoring engine
@@ -18,15 +18,15 @@ gradfolio/
 │   │   ├── models/     one table per entity in the ER design (project guide, section 11)
 │   │   ├── resume/     resume intelligence: PDF reading, section detection, field extraction, scoring
 │   │   ├── schemas/    request / response shapes (Pydantic)
-│   │   └── services/   business rules (profile completeness, eligibility gate, skills, file storage)
+│   │   └── services/   business rules (profile completeness, eligibility gate, ranking, placement stats, skills, file storage)
 │   ├── alembic/        database migrations
-│   ├── scripts/        seed.py (demo data), make_sample_resumes.py
+│   ├── scripts/        seed.py and seed_placement.py (demo data), make_sample_resumes.py
 │   └── tests/          pytest tests; tests/samples/ has sample resume PDFs
 ├── frontend/           Next.js + Tailwind CSS + shadcn/ui (the web app)
 │   └── src/
-│       ├── app/        pages: /login, /register, /student (+ /profile, /resume, /readiness, /jobs, /applications), /recruiter (+ /jobs), /placement-cell, /admin
-│       ├── components/ shared UI (sidebar shell, score ring) and shadcn/ui components in components/ui
-│       └── lib/        API client, login state (useAuth), data loading hook
+│       ├── app/        pages: /login, /register, /student/..., /recruiter/..., /placement-cell/..., /admin/...
+│       ├── components/ shared UI (sidebar shell, score ring, dashboard pieces in components/dashboard) and shadcn/ui in components/ui
+│       └── lib/        API client and types (api.ts, dashboard-api.ts), login state (useAuth), data loading hook
 └── docker-compose.yml  runs PostgreSQL, the backend and the frontend together (MinIO optional)
 ```
 
@@ -49,9 +49,10 @@ parsing and indicative scoring.
 | Recruiter jobs | `/recruiter/jobs`: post, edit, open/close and delete jobs with required and preferred skills, eligibility rules (minimum CGPA, departments, graduation year, backlogs), experience wanted and valued certifications. Skills can be suggested from the description |
 | Job matching | Eligibility gate first, then an explainable Job Match Score per student and job: skills through the skill taxonomy (matched, related, missing), semantic similarity with Sentence Transformers all-MiniLM-L6-v2, and configurable weights. See [Job matching module](#job-matching-module) |
 | Student jobs | `/student/jobs`: open jobs with eligibility shown separately from the match score, the full explanation, and Apply. `/student/applications`: status and withdraw |
-| Placement cell | List of registered students |
-| Admin | List of users; create accounts of any role through the API |
-| Not built yet | Recruiter applicant ranking, drives, interviews, offers, reports, OCR for scanned resumes |
+| Recruiter | Company profile; ranked applicants per job with rank, percentile and a "why this score" panel (mockup 3); compare 2 to 4 applicants; shortlist or reject; interview rounds with results; selections and offers. See [Recruiter and placement cell](#recruiter-and-placement-cell) |
+| Placement cell | Season dashboard (mockup 4); student records with verification; companies and recruiter logins; placement drives with eligibility rules and attached jobs; monitoring of every application and offer; department-wise reports with CSV download |
+| Admin | Create accounts of any role, disable or re-enable them; add, rename and delete departments |
+| Not built yet | OCR for scanned resumes |
 
 ## Running it with Docker (easiest)
 
@@ -72,9 +73,13 @@ Demo accounts (password for all: `Password123`):
 | Email | Role |
 | --- | --- |
 | `student@gradfolio.dev` | Student (profile partly filled in) |
-| `recruiter@gradfolio.dev` | Recruiter |
-| `tpo@gradfolio.dev` | Placement cell |
+| `recruiter@gradfolio.dev` | Recruiter (Acme Technologies: 8 applicants, rounds scheduled) |
+| `recruiter2@gradfolio.dev` | Recruiter (Northwind Analytics: offers made) |
+| `tpo@gradfolio.dev` | Placement cell (3 drives, 15 students across 5 departments) |
 | `admin@gradfolio.dev` | Administrator |
+
+Other demo students log in the same way, for example `kabir@gradfolio.dev`. Running the seed
+again is safe: it only adds what is missing, so on an older database it fills in the newer demo data.
 
 Stop with `Ctrl+C`, or `docker compose down`. Add `-v` to also delete the database and uploaded files.
 
@@ -192,7 +197,23 @@ All routes are under `/api`. The full, interactive list is at http://localhost:8
 | `GET /students/me/applications` | student | Own applications with the match score at application time |
 | `POST /students/me/applications/{id}/withdraw` | student | Withdraw (while applied or shortlisted) |
 | `GET /students` | placement cell, admin | All students |
-| `GET`, `POST /admin/users` | admin | List or create user accounts |
+| `GET`, `PUT /recruiter/company` | recruiter | The recruiter's company profile |
+| `GET /recruiter/overview`, `/recruiter/jobs` | recruiter | Headline numbers; the company's jobs with applicant counts |
+| `GET /recruiter/jobs/{id}/applicants` | recruiter | Applicants ranked by match score, with rank, percentile and eligibility |
+| `GET /recruiter/applications/{id}` | recruiter | One applicant with the reasons behind the score |
+| `GET /recruiter/jobs/{id}/compare?ids=1&ids=2` | recruiter | 2 to 4 applicants side by side |
+| `PUT /recruiter/applications/{id}/status` | recruiter | Shortlist, reject, select (the student is notified) |
+| `GET /recruiter/rounds`, `POST /recruiter/jobs/{id}/rounds` | recruiter | Interview rounds; add a round |
+| `PUT /recruiter/rounds/{id}/candidates` | recruiter | Add a shortlisted applicant to a round, or record their result |
+| `GET /recruiter/offers`, `POST /recruiter/applications/{id}/offer`, `PUT /recruiter/offers/{id}` | recruiter | Offers: list, record, update status |
+| `GET /placement/overview` | placement cell | Everything the placement cell dashboard shows |
+| `GET`, `PUT /placement/students/{id}`; `GET /placement/students` | placement cell | Student records (filters: `q`, `department_id`, `graduation_year`, `placed`, `verified`), correct and verify |
+| `GET`, `POST /placement/companies`; `POST /placement/companies/{id}/recruiters` | placement cell | Companies and recruiter logins |
+| `GET`, `POST /placement/drives`; `PUT`, `DELETE /placement/drives/{id}`; `PUT /placement/drives/{id}/jobs` | placement cell | Drives, their eligibility rules and jobs |
+| `GET /placement/applications`, `/placement/offers` | placement cell | Every application and offer (filters: `status`, `company_id`, `drive_id`, `department_id`) |
+| `GET /placement/reports/departments`, `.csv`; `/placement/reports/offers.csv` | placement cell | Department-wise report; CSV downloads |
+| `GET`, `POST /admin/users`; `PUT /admin/users/{id}` | admin | List, create, disable or re-enable accounts |
+| `GET`, `POST /admin/departments`; `PUT`, `DELETE /admin/departments/{id}` | admin | Departments |
 
 ## Resume module
 
@@ -307,6 +328,29 @@ The tests and CI use it, so they need no download. Each explanation says which m
 **Stored results.** Each time a student opens the job list or a job, their results are recomputed from
 the current profile and saved in `job_match_results`. When they apply, that row is frozen as the
 application's snapshot (`applications.match_id`), so what the recruiter sees stays auditable.
+
+## Recruiter and placement cell
+
+**Ranking** (`app/services/ranking.py`). The recruiter's applicant list follows the project guide:
+the eligibility gate comes first, then eligible applicants are ranked by their Job Match Score
+from `job_match_results`. *Rank* is the position by score (equal scores share a rank); *percentile*
+is the share of the other eligible applicants the student scored above. Ineligible applicants are
+listed with their reasons and are never ranked. The score shown is the application's frozen match
+snapshot (`applications.match_id`, see [Job matching module](#job-matching-module)), or the newest
+result if there is none; an applicant without a result is shown as "not scored yet". The panel also
+shows the partly matched skills and each part of the score from the stored explanation.
+
+**Eligibility.** A job's own rules (minimum CGPA, backlogs, departments, batch) are checked by
+`app/services/eligibility.py`. If the job belongs to a placement drive, the drive's rules
+(set by the placement cell, including eligible departments) are checked as well
+(`app/services/placement.py`). A recruiter cannot shortlist or make an offer to an ineligible applicant.
+
+**Placed.** A student counts as placed when they hold at least one offer they have not declined.
+CTC figures in reports use each placed student's best offer.
+
+**Privacy.** A recruiter only ever sees their own company's jobs, applicants, rounds and offers;
+anything else answers "not found". Students are notified when they are shortlisted, added to a
+round, get a result, are selected or rejected, and when an offer is recorded.
 
 ## Security notes
 

@@ -70,6 +70,7 @@ class ApplicantRow(BaseModel):
     percentile: int | None
     matched_skills: list[str]
     missing_skills: list[str]
+    required_skills_matched: int
     required_skills_total: int
     has_offer: bool
 
@@ -93,12 +94,19 @@ class ApplicantDetail(ApplicantRow):
     active_backlogs: int
     skills: list[str]
     partial_skills: list[str]
+    score_parts: list["ScorePart"]  # e.g. Skills 88, Projects 81 (from the matching engine's explanation)
     resume_quality_score: Decimal | None
     ats_score: Decimal | None
     projects: list[str]
     experiences: list[str]
     certifications: list[str]
     rounds: list["RoundResultOut"]
+
+
+class ScorePart(BaseModel):
+    label: str
+    score: float
+    weight: float | None = None
 
 
 class StatusUpdate(BaseModel):

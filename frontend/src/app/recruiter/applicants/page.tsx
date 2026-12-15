@@ -234,7 +234,7 @@ function ApplicantTable({
               {!row.is_eligible
                 ? row.ineligibility_reasons.join("; ")
                 : row.required_skills_total > 0 && row.match_score !== null
-                  ? `${row.matched_skills.length} of ${row.required_skills_total} required`
+                  ? `${row.required_skills_matched} of ${row.required_skills_total} required`
                   : "–"}
             </Td>
             <Td>
@@ -312,6 +312,26 @@ function WhyPanel({ applicationId, onChanged }: { applicationId: number; onChang
         )}
         {a.is_eligible && a.match_score === null && (
           <p className="text-sm text-muted-foreground">No match score yet. It appears once the matching engine has run.</p>
+        )}
+
+        {a.score_parts.length > 0 && (
+          <div className="flex flex-col gap-3">
+            {a.score_parts.map((p) => (
+              <div key={p.label}>
+                <div className="flex justify-between text-sm">
+                  <span className="font-medium">
+                    {p.label}
+                    {p.weight !== null && <span className="font-normal text-muted-foreground"> · weight {p.weight}</span>}
+                  </span>
+                  <span className="font-semibold">{Math.round(p.score)}</span>
+                </div>
+                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-secondary">
+                  <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, p.score)}%` }} />
+                </div>
+              </div>
+            ))}
+            <p className="text-xs text-muted-foreground">Weights are set by the administrator.</p>
+          </div>
         )}
 
         <SkillGroup label="Matched" skills={a.matched_skills} tone="green" />
@@ -466,7 +486,7 @@ function ComparePanel({ jobId, ids, onClose }: { jobId: number; ids: number[]; o
     ["Rank · percentile", (a) => (a.rank ? `${a.rank} · ${ordinal(a.percentile ?? 0)}` : "–")],
     ["CGPA", (a) => num(a.cgpa)],
     ["Active backlogs", (a) => a.active_backlogs],
-    ["Required skills met", (a) => (a.required_skills_total ? `${a.matched_skills.length} of ${a.required_skills_total}` : "–")],
+    ["Required skills met", (a) => (a.required_skills_total ? `${a.required_skills_matched} of ${a.required_skills_total}` : "–")],
     ["Missing skills", (a) => a.missing_skills.join(", ") || "None"],
     ["Resume quality", (a) => num(a.resume_quality_score)],
     ["Projects", (a) => a.projects.length],

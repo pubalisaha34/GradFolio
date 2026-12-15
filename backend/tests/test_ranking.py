@@ -28,3 +28,23 @@ def test_single_applicant_and_empty_pool():
 def test_skill_names_accepts_strings_and_objects():
     assert skill_names(["Python", {"name": "React"}, {"skill": "SQL"}, {"x": 1}, 3]) == ["Python", "React", "SQL"]
     assert skill_names(None) == []
+
+
+def test_engine_skill_objects_and_score_parts():
+    from types import SimpleNamespace
+
+    from app.services.ranking import required_matched, score_parts
+
+    matched = [{"skill": "Python", "type": "required"}, {"skill": "Git", "type": "preferred"}]
+    assert required_matched(matched) == 1
+    assert skill_names([{"skill": "Django", "type": "required", "related_skill": "Flask"}]) == ["Flask ≈ Django"]
+    match = SimpleNamespace(
+        explanation={
+            "components": [
+                {"id": "skills", "label": "Skills", "weight": 30, "applies": True, "score": 80.0},
+                {"id": "experience", "label": "Experience", "weight": 15, "applies": False, "score": None},
+            ]
+        }
+    )
+    assert score_parts(match) == [{"label": "Skills", "score": 80.0, "weight": 30}]
+    assert score_parts(None) == []

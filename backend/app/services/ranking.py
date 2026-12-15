@@ -51,13 +51,18 @@ def match_for(db: Session, application: Application) -> JobMatchResult | None:
     return db.scalar(
         select(JobMatchResult)
         .where(JobMatchResult.student_id == application.student_id, JobMatchResult.job_id == application.job_id)
-        .order_by(JobMatchResult.computed_at.desc(), JobMatchResult.match_id.desc())
+        .order_by(JobMatchResult.match_id.desc())
         .limit(1)
     )
 
 
 def skill_names(value: object) -> list[str]:
-    """Skill lists in a match result may hold plain names or small objects; return names."""
+    """Readable names from a match result's skill list.
+
+    The matching engine stores small objects such as {"skill": "Django", "type": "required"};
+    a partly matched skill also names the related skill the student has, shown as
+    "Flask ≈ Django". Plain strings are accepted too.
+    """
     if not isinstance(value, list):
         return []
     names = []
@@ -65,7 +70,26 @@ def skill_names(value: object) -> list[str]:
         if isinstance(item, str):
             names.append(item)
         elif isinstance(item, dict):
-            name = item.get("name") or item.get("skill") or item.get("canonical_name")
-            if name:
-                names.append(str(name))
+            name = item.get("skill") or item.get("name") or item.get("canonical_name")
+            if not name:
+                continue
+            related = item.get("related_skill")
+            names.append(f"{related} ≈ {name}" if related else str(name))
     return names
+
+
+def required_matched(value: object) -> int:
+    """How many *required* job skills a match result's "matched" list covers."""
+    if not isinstance(value, list):
+        return 0
+    return sum(1 for item in value if isinstance(item, str) or (isinstance(item, dict) and item.get("type", "required") == "required"))
+
+
+def score_parts(match: JobMatchResult | None) -> list[dict]:
+    """The parts of the match score (skills, projects, ...) from the stored explanation."""
+    explanation = getattr(match, "explanation", None) or {}
+    parts = []
+    for c in explanation.get("components", []):
+        if c.get("applies", True) and c.get("score") is not None:
+            parts.append({"label": c.get("label") or c.get("id", ""), "score": c["score"], "weight": c.get("weight")})
+    return parts
