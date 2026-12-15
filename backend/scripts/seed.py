@@ -22,6 +22,7 @@ from sqlalchemy import select
 
 from app.core.security import hash_password
 from app.db.session import SessionLocal
+from app.domains.service import sync_frameworks
 from app.models import (
     Certification,
     Company,
@@ -54,6 +55,11 @@ def make_user(email: str, role: Role) -> User:
 def seed() -> None:
     db = SessionLocal()
     try:
+        # The nine domain frameworks (app/domains/frameworks.json) -> domains tables.
+        # Runs every time, so editing the config and re-running the seed updates them.
+        sync_frameworks(db)
+        db.commit()
+
         if db.scalar(select(User).where(User.email == "admin@gradfolio.dev")):
             print("Demo data already present, nothing to do.")
             return

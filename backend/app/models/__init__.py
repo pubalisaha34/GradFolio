@@ -8,6 +8,7 @@ the project guide.
 from app.models.academic import Department, Skill, project_skill, student_skill
 from app.models.application import Application, InterviewRound, Offer, application_round
 from app.models.company import Company, PlacementDrive, RecruiterProfile
+from app.models.domain import Domain, DomainAssessment, DomainCompetency
 from app.models.enums import (
     ApplicationStatus,
     DriveStatus,
@@ -29,6 +30,9 @@ __all__ = [
     "Certification",
     "Company",
     "Department",
+    "Domain",
+    "DomainAssessment",
+    "DomainCompetency",
     "DriveStatus",
     "Experience",
     "InterviewRound",
