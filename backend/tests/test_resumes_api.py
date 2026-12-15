@@ -171,3 +171,23 @@ def test_minio_storage_creates_its_bucket_once():
     assert storage.load("resumes/1/v1.pdf") == b"%PDF-1.7"
     storage.delete("resumes/1/v1.pdf")
     assert storage.client.objects == {}
+
+
+def test_uploads_fall_back_to_local_disk_when_minio_is_down(tmp_path):
+    from app.services.storage import FallbackStorage
+
+    class BrokenStorage:
+        def save(self, key, data, content_type="application/pdf"):
+            raise ConnectionError("MinIO is not running")
+
+        def load(self, key):
+            raise ConnectionError("MinIO is not running")
+
+        def delete(self, key):
+            raise ConnectionError("MinIO is not running")
+
+    storage = FallbackStorage(BrokenStorage(), LocalStorage(tmp_path))
+    storage.save("resumes/1/v1.pdf", b"%PDF-1.7")
+    assert storage.load("resumes/1/v1.pdf") == b"%PDF-1.7"
+    storage.delete("resumes/1/v1.pdf")
+    assert not (tmp_path / "resumes/1/v1.pdf").exists()
