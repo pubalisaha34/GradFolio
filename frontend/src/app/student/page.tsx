@@ -6,12 +6,13 @@
  * What is live in this version: the welcome header, the indicative Resume Quality and
  * ATS-style scores (from the newest verified resume), profile completeness, active
  * applications, open jobs with the eligibility check, and application status.
- * Domain Readiness shows an empty state until module 5; the match score until matching (module 7).
+ * Domain Readiness (module 5) shows the top domains; the match score arrives with matching (module 7).
  */
 
 import Link from "next/link";
 
 import { PageHeader } from "@/components/app-shell";
+import { ReadinessSummary } from "@/components/domain/readiness-summary";
 import { ScoreRing } from "@/components/score-ring";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -120,18 +121,8 @@ export default function StudentDashboardPage() {
           </Card>
 
           <div className="flex flex-col gap-6">
-            {/* --- Domain readiness (placeholder until module 5) --- */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Domain readiness</CardTitle>
-                <CardDescription>Based on evidence in your profile</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <p className="rounded-lg bg-secondary p-4 text-sm text-muted-foreground">
-                  Readiness for the nine career domains will appear here in a later version.
-                </p>
-              </CardContent>
-            </Card>
+            {/* --- Domain readiness (module 5): top domains, links to /student/readiness --- */}
+            <ReadinessSummary />
 
             {/* --- Application status --- */}
             <Card>

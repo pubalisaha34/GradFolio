@@ -1,0 +1,455 @@
+{
+  "_about": "Competency frameworks for the Domain Readiness assessment (app/domains/engine.py). Each domain lists competency categories with weights that add up to 1. A competency's evidence is any listed skill, project, internship/experience, certification or achievement that mentions one of its 'skills' (canonical names from the skill dictionary, aliases included) or 'keywords' (free text). 'sources' limits where evidence may come from (default: everywhere). Change 'version' whenever you change a weight or a list, so saved results show which framework produced them. Point DOMAIN_FRAMEWORKS_PATH at your own copy to change frameworks without editing code.",
+  "version": "2026.12-v1",
+  "evidence_points": {
+    "skills": 1,
+    "projects": 2,
+    "experience": 3,
+    "certifications": 2,
+    "achievements": 1
+  },
+  "_evidence_points_note": "Points per piece of evidence (report Table 51). Listed skills give their points once per competency, however many match; every matching project, experience entry, certification or achievement adds its points.",
+  "saturation_points": 6,
+  "thresholds": {
+    "strength": 0.67,
+    "gap": 0.34
+  },
+  "levels": [
+    { "min": 70, "label": "Strong evidence" },
+    { "min": 40, "label": "Developing" },
+    { "min": 0, "label": "Early stage" }
+  ],
+  "domains": [
+    {
+      "slug": "software-engineering",
+      "name": "Software Engineering",
+      "description": "Designing, building and maintaining reliable software systems.",
+      "competencies": [
+        {
+          "key": "programming-languages",
+          "name": "Programming languages",
+          "weight": 0.20,
+          "skills": ["Python", "Java", "C", "C++", "C#", "Go", "JavaScript", "TypeScript", "Kotlin", "Rust"],
+          "keywords": [],
+          "next_step": "Use one main language (for example Java or Python) in a substantial project and describe what you built with it."
+        },
+        {
+          "key": "dsa",
+          "name": "Data Structures and Algorithms",
+          "weight": 0.25,
+          "skills": ["Data Structures and Algorithms"],
+          "keywords": ["data structures", "algorithms", "dsa", "competitive programming", "leetcode", "codeforces", "codechef", "hackerrank"],
+          "next_step": "Show problem-solving practice: add a competitive-programming profile or rating, or a project built around an algorithm."
+        },
+        {
+          "key": "databases",
+          "name": "Database management",
+          "weight": 0.15,
+          "skills": ["SQL", "MySQL", "PostgreSQL", "MongoDB", "SQLite", "Oracle Database", "Redis", "Database Management Systems"],
+          "keywords": ["database", "dbms"],
+          "next_step": "Build a project that stores its data in a relational database (MySQL or PostgreSQL) and mention the schema design."
+        },
+        {
+          "key": "backend",
+          "name": "Backend development",
+          "weight": 0.20,
+          "skills": ["Flask", "Django", "FastAPI", "Spring Boot", "Node.js", "Express.js", "REST APIs", "GraphQL"],
+          "keywords": ["backend", "back-end", "api", "microservice"],
+          "next_step": "Write a small REST API (for example with Flask, FastAPI or Spring Boot) and list it as a project."
+        },
+        {
+          "key": "se-projects",
+          "name": "Software engineering projects",
+          "weight": 0.20,
+          "skills": ["Git", "GitHub", "Docker", "Agile", "Object-Oriented Programming"],
+          "keywords": ["unit test", "testing", "ci/cd", "version control", "code review", "pytest", "junit"],
+          "sources": ["projects", "experience"],
+          "next_step": "Show engineering practice in your projects: version control with Git, tests, and a clear README."
+        }
+      ]
+    },
+    {
+      "slug": "data-science",
+      "name": "Data Science",
+      "description": "Turning data into insight with statistics, analysis and visualisation.",
+      "competencies": [
+        {
+          "key": "python-data",
+          "name": "Python and data libraries",
+          "weight": 0.20,
+          "skills": ["Python", "R", "NumPy", "Pandas", "Jupyter"],
+          "keywords": [],
+          "next_step": "Do an analysis in Python with Pandas and NumPy and share the notebook as a project."
+        },
+        {
+          "key": "statistics",
+          "name": "Statistics and mathematics",
+          "weight": 0.20,
+          "skills": [],
+          "keywords": ["statistics", "statistical", "probability", "hypothesis testing", "regression", "linear algebra", "a/b test"],
+          "next_step": "Show statistics in use: a project with hypothesis testing or regression, or a statistics course certificate."
+        },
+        {
+          "key": "data-wrangling",
+          "name": "Data handling and SQL",
+          "weight": 0.15,
+          "skills": ["SQL", "MySQL", "PostgreSQL", "Excel", "Data Analysis"],
+          "keywords": ["data cleaning", "etl", "dataset", "data pipeline", "kaggle"],
+          "next_step": "Clean and analyse a real public dataset (for example from Kaggle) and describe the steps."
+        },
+        {
+          "key": "visualisation",
+          "name": "Data visualisation",
+          "weight": 0.15,
+          "skills": ["Matplotlib", "Tableau", "Power BI"],
+          "keywords": ["visualization", "visualisation", "dashboard", "seaborn", "plotly"],
+          "next_step": "Present findings visually: build a dashboard in Power BI or Tableau, or charts with Matplotlib."
+        },
+        {
+          "key": "ds-projects",
+          "name": "Data science projects",
+          "weight": 0.30,
+          "skills": ["Machine Learning", "Scikit-learn", "Data Analysis"],
+          "keywords": ["prediction", "analysis", "dataset", "insight", "forecast"],
+          "sources": ["projects", "experience"],
+          "next_step": "Add an end-to-end data science project: question, data, analysis, model or insight, and the result."
+        }
+      ]
+    },
+    {
+      "slug": "ai-ml",
+      "name": "Artificial Intelligence and Machine Learning",
+      "description": "Building and evaluating models that learn from data.",
+      "competencies": [
+        {
+          "key": "python",
+          "name": "Python",
+          "weight": 0.15,
+          "skills": ["Python", "NumPy", "Pandas", "Jupyter"],
+          "keywords": [],
+          "next_step": "Use Python with NumPy and Pandas in a project and say so in its tech stack."
+        },
+        {
+          "key": "maths",
+          "name": "Mathematics and statistics",
+          "weight": 0.20,
+          "skills": [],
+          "keywords": ["linear algebra", "calculus", "probability", "statistics", "optimization", "optimisation", "gradient descent"],
+          "next_step": "Show the maths behind ML: a course certificate in linear algebra or probability, or a project implementing an algorithm from scratch."
+        },
+        {
+          "key": "ml-algorithms",
+          "name": "Machine learning algorithms",
+          "weight": 0.25,
+          "skills": ["Machine Learning", "Deep Learning", "Scikit-learn", "TensorFlow", "PyTorch", "Keras", "Natural Language Processing", "Computer Vision", "OpenCV", "spaCy"],
+          "keywords": ["neural network", "classification", "regression", "clustering", "random forest", "cnn", "transformer", "llm"],
+          "next_step": "Train a model with Scikit-learn, TensorFlow or PyTorch and describe which algorithm you chose and why."
+        },
+        {
+          "key": "evaluation",
+          "name": "Model evaluation",
+          "weight": 0.15,
+          "skills": [],
+          "keywords": ["accuracy", "precision", "recall", "f1", "cross-validation", "cross validation", "confusion matrix", "auc", "evaluation"],
+          "next_step": "Report how you evaluated a model (accuracy, precision/recall, cross-validation) in a project description."
+        },
+        {
+          "key": "ml-projects",
+          "name": "AI/ML projects",
+          "weight": 0.25,
+          "skills": ["Machine Learning", "Deep Learning", "TensorFlow", "PyTorch", "Scikit-learn", "Keras", "Natural Language Processing", "Computer Vision"],
+          "keywords": ["trained", "neural network", "prediction", "classifier", "chatbot"],
+          "sources": ["projects", "experience"],
+          "next_step": "Add an AI/ML project that goes from data to a trained, evaluated model."
+        }
+      ]
+    },
+    {
+      "slug": "cybersecurity",
+      "name": "Cybersecurity",
+      "description": "Protecting systems, networks and data from attacks.",
+      "competencies": [
+        {
+          "key": "networking",
+          "name": "Computer networking",
+          "weight": 0.20,
+          "skills": ["Computer Networks"],
+          "keywords": ["networking", "tcp/ip", "ccna", "subnet", "dns", "routing", "firewall"],
+          "next_step": "Show networking basics: a CCNA-style course, or a project that sets up or analyses a network."
+        },
+        {
+          "key": "linux",
+          "name": "Linux fundamentals",
+          "weight": 0.15,
+          "skills": ["Linux", "Bash"],
+          "keywords": ["kali", "ubuntu", "command line"],
+          "next_step": "Use Linux and shell scripting in a project, or add a Linux fundamentals certificate."
+        },
+        {
+          "key": "security-concepts",
+          "name": "Security concepts",
+          "weight": 0.25,
+          "skills": ["Cybersecurity"],
+          "keywords": ["security", "cryptography", "encryption", "owasp", "authentication", "vulnerability", "threat model", "security+"],
+          "next_step": "Learn and document core security concepts (OWASP Top 10, cryptography); a Security+ style certificate helps."
+        },
+        {
+          "key": "security-tools",
+          "name": "Security tools",
+          "weight": 0.20,
+          "skills": [],
+          "keywords": ["wireshark", "nmap", "metasploit", "burp suite", "kali", "snort", "splunk", "nessus"],
+          "next_step": "Get hands-on with tools such as Wireshark, Nmap or Burp Suite and mention where you used them."
+        },
+        {
+          "key": "security-projects",
+          "name": "Practical security projects",
+          "weight": 0.20,
+          "skills": ["Cybersecurity"],
+          "keywords": ["security", "ctf", "capture the flag", "penetration", "vulnerability", "malware", "intrusion", "encryption", "tryhackme", "hack the box"],
+          "sources": ["projects", "experience", "achievements"],
+          "next_step": "Do a practical security project or CTF (for example on TryHackMe) and list what you found or built."
+        }
+      ]
+    },
+    {
+      "slug": "cloud-computing",
+      "name": "Cloud Computing",
+      "description": "Running applications on cloud platforms such as AWS, Azure and Google Cloud.",
+      "competencies": [
+        {
+          "key": "cloud-platforms",
+          "name": "Cloud platforms",
+          "weight": 0.25,
+          "skills": ["AWS", "Microsoft Azure", "Google Cloud", "Firebase"],
+          "keywords": ["ec2", "s3", "lambda", "cloud"],
+          "next_step": "Deploy something real on AWS, Azure or Google Cloud (free tiers are enough) and describe the services used."
+        },
+        {
+          "key": "networking",
+          "name": "Networking",
+          "weight": 0.15,
+          "skills": ["Computer Networks"],
+          "keywords": ["networking", "vpc", "load balancer", "dns", "subnet"],
+          "next_step": "Learn cloud networking basics (VPCs, subnets, load balancers) and use them in a deployment."
+        },
+        {
+          "key": "linux",
+          "name": "Linux",
+          "weight": 0.15,
+          "skills": ["Linux", "Bash"],
+          "keywords": ["ubuntu", "command line"],
+          "next_step": "Show Linux skills: administer a Linux server or write shell scripts for a project."
+        },
+        {
+          "key": "infrastructure",
+          "name": "Infrastructure and deployment",
+          "weight": 0.25,
+          "skills": ["Docker", "Kubernetes"],
+          "keywords": ["deploy", "deployment", "terraform", "infrastructure as code", "serverless", "container"],
+          "next_step": "Containerise an application with Docker and deploy it; Terraform for infrastructure is a plus."
+        },
+        {
+          "key": "cloud-certifications",
+          "name": "Cloud certifications",
+          "weight": 0.20,
+          "skills": ["AWS", "Microsoft Azure", "Google Cloud"],
+          "keywords": ["cloud practitioner", "solutions architect", "az-900", "cloud digital leader", "cloud"],
+          "sources": ["certifications"],
+          "next_step": "Earn an entry-level cloud certificate such as AWS Cloud Practitioner or Azure AZ-900."
+        }
+      ]
+    },
+    {
+      "slug": "devops",
+      "name": "DevOps",
+      "description": "Automating how software is built, tested, shipped and run.",
+      "competencies": [
+        {
+          "key": "version-control",
+          "name": "Version control",
+          "weight": 0.15,
+          "skills": ["Git", "GitHub"],
+          "keywords": ["gitlab", "bitbucket", "version control"],
+          "next_step": "Keep your projects on GitHub with a clean commit history and link them."
+        },
+        {
+          "key": "ci-cd",
+          "name": "CI/CD pipelines",
+          "weight": 0.25,
+          "skills": [],
+          "keywords": ["ci/cd", "github actions", "jenkins", "gitlab ci", "continuous integration", "pipeline"],
+          "next_step": "Add a CI pipeline (for example GitHub Actions) that runs tests on every push to one of your projects."
+        },
+        {
+          "key": "containers",
+          "name": "Containers and orchestration",
+          "weight": 0.25,
+          "skills": ["Docker", "Kubernetes"],
+          "keywords": ["container", "docker compose", "helm"],
+          "next_step": "Containerise a project with Docker; deploying it on Kubernetes is a strong next step."
+        },
+        {
+          "key": "linux-scripting",
+          "name": "Linux and scripting",
+          "weight": 0.15,
+          "skills": ["Linux", "Bash", "Python"],
+          "keywords": ["shell script", "automation", "ansible"],
+          "next_step": "Automate a task with Bash or Python scripts on Linux and describe it."
+        },
+        {
+          "key": "monitoring-iac",
+          "name": "Infrastructure as code and monitoring",
+          "weight": 0.20,
+          "skills": ["AWS", "Microsoft Azure", "Google Cloud"],
+          "keywords": ["terraform", "ansible", "prometheus", "grafana", "monitoring", "infrastructure as code"],
+          "next_step": "Describe infrastructure with Terraform or Ansible, or add monitoring (Prometheus and Grafana) to a deployment."
+        }
+      ]
+    },
+    {
+      "slug": "web-development",
+      "name": "Web Development",
+      "description": "Building websites and web applications, front end and back end.",
+      "competencies": [
+        {
+          "key": "frontend",
+          "name": "Front-end technologies",
+          "weight": 0.25,
+          "skills": ["JavaScript", "TypeScript", "React", "Next.js", "Angular", "Vue.js", "Tailwind CSS", "Bootstrap", "jQuery"],
+          "keywords": ["frontend", "front-end", "responsive"],
+          "next_step": "Build a front end with a modern framework such as React and make it responsive."
+        },
+        {
+          "key": "backend",
+          "name": "Back-end technologies",
+          "weight": 0.20,
+          "skills": ["Node.js", "Express.js", "Django", "Flask", "FastAPI", "Spring Boot", "PHP", "REST APIs", "GraphQL"],
+          "keywords": ["backend", "back-end", "api"],
+          "next_step": "Add a back end (Node.js/Express, Django or FastAPI) with a REST API to one of your web projects."
+        },
+        {
+          "key": "databases",
+          "name": "Databases",
+          "weight": 0.15,
+          "skills": ["MySQL", "PostgreSQL", "MongoDB", "SQLite", "Firebase", "SQL"],
+          "keywords": ["database"],
+          "next_step": "Store your web app's data in a database such as PostgreSQL or MongoDB."
+        },
+        {
+          "key": "web-fundamentals",
+          "name": "Web fundamentals",
+          "weight": 0.15,
+          "skills": ["HTML", "CSS", "JavaScript"],
+          "keywords": ["http", "dom", "accessibility", "seo"],
+          "next_step": "List the fundamentals you use (HTML, CSS, JavaScript) and show them in a hand-built page."
+        },
+        {
+          "key": "web-projects",
+          "name": "Deployed web projects",
+          "weight": 0.25,
+          "skills": ["React", "Next.js", "Node.js", "Django", "Flask", "HTML"],
+          "keywords": ["website", "web app", "web application", "deployed", "vercel", "netlify", "live demo", "full stack", "full-stack"],
+          "sources": ["projects", "experience"],
+          "next_step": "Deploy a web project (for example on Vercel or Netlify) and add the live link to its description."
+        }
+      ]
+    },
+    {
+      "slug": "business-analytics",
+      "name": "Business Analytics",
+      "description": "Using data to answer business questions and support decisions.",
+      "competencies": [
+        {
+          "key": "spreadsheets-sql",
+          "name": "Spreadsheets and SQL",
+          "weight": 0.25,
+          "skills": ["Excel", "SQL", "MySQL", "PostgreSQL"],
+          "keywords": ["spreadsheet", "pivot table", "vlookup"],
+          "next_step": "Show Excel and SQL in use: answer a business question from a dataset with queries or pivot tables."
+        },
+        {
+          "key": "bi-tools",
+          "name": "BI and visualisation tools",
+          "weight": 0.25,
+          "skills": ["Power BI", "Tableau"],
+          "keywords": ["dashboard", "looker", "visualization", "visualisation"],
+          "next_step": "Build a business dashboard in Power BI or Tableau and add it as a project."
+        },
+        {
+          "key": "statistics",
+          "name": "Statistics and analysis",
+          "weight": 0.15,
+          "skills": ["Data Analysis", "Python", "R"],
+          "keywords": ["statistics", "forecast", "regression", "trend analysis"],
+          "next_step": "Apply basic statistics (trends, forecasting, regression) to a business dataset."
+        },
+        {
+          "key": "business-domain",
+          "name": "Business understanding",
+          "weight": 0.15,
+          "skills": [],
+          "keywords": ["business", "kpi", "sales", "marketing", "finance", "stakeholder", "requirements", "market research"],
+          "next_step": "Frame your analyses as business problems (sales, marketing, finance) and state the KPIs you looked at."
+        },
+        {
+          "key": "analytics-projects",
+          "name": "Analytics projects",
+          "weight": 0.20,
+          "skills": ["Power BI", "Tableau", "Excel", "Data Analysis"],
+          "keywords": ["analysis", "dashboard", "insight", "report"],
+          "sources": ["projects", "experience"],
+          "next_step": "Add an analytics project that ends in a clear recommendation or insight."
+        }
+      ]
+    },
+    {
+      "slug": "embedded-systems",
+      "name": "Embedded Systems",
+      "description": "Programming microcontrollers and hardware-connected devices.",
+      "competencies": [
+        {
+          "key": "c-programming",
+          "name": "C and C++ programming",
+          "weight": 0.20,
+          "skills": ["C", "C++"],
+          "keywords": ["embedded c"],
+          "next_step": "Write C or C++ for a microcontroller and mention it in a project."
+        },
+        {
+          "key": "microcontrollers",
+          "name": "Microcontrollers and boards",
+          "weight": 0.25,
+          "skills": ["Arduino", "Raspberry Pi"],
+          "keywords": ["microcontroller", "esp32", "esp8266", "stm32", "8051", "avr", "pic"],
+          "next_step": "Build something on Arduino, ESP32 or Raspberry Pi and describe the hardware you used."
+        },
+        {
+          "key": "electronics",
+          "name": "Electronics and interfacing",
+          "weight": 0.15,
+          "skills": [],
+          "keywords": ["sensor", "circuit", "pcb", "uart", "spi", "i2c", "gpio", "electronics", "actuator"],
+          "next_step": "Show interfacing skills: connect sensors over I2C/SPI/UART and explain the circuit."
+        },
+        {
+          "key": "rtos-iot",
+          "name": "RTOS and IoT",
+          "weight": 0.15,
+          "skills": [],
+          "keywords": ["rtos", "freertos", "iot", "internet of things", "mqtt", "firmware"],
+          "next_step": "Try an IoT project that sends sensor data over MQTT, or learn the basics of FreeRTOS."
+        },
+        {
+          "key": "embedded-projects",
+          "name": "Embedded projects",
+          "weight": 0.25,
+          "skills": ["Arduino", "Raspberry Pi"],
+          "keywords": ["embedded", "iot", "microcontroller", "robot", "sensor", "firmware", "hardware"],
+          "sources": ["projects", "experience", "achievements"],
+          "next_step": "Add a complete embedded or IoT project that you built and tested on real hardware."
+        }
+      ]
+    }
+  ]
+}
