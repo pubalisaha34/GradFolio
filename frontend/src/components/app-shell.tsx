@@ -12,15 +12,21 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import {
+  BarChart3,
   Bell,
   Briefcase,
   Building2,
+  CalendarClock,
   ClipboardList,
   FileText,
+  GraduationCap,
+  Handshake,
   LayoutDashboard,
+  Landmark,
   LogOut,
   Target,
   type LucideIcon,
+  Megaphone,
   User as UserIcon,
   Users,
 } from "lucide-react";
@@ -48,16 +54,25 @@ const NAV_ITEMS: Record<Role, NavItem[]> = {
     { label: "Notifications", href: "#", icon: Bell, comingSoon: true },
   ],
   recruiter: [
-    { label: "Dashboard", href: "/recruiter", icon: LayoutDashboard },
+    { label: "Overview", href: "/recruiter", icon: LayoutDashboard },
+    { label: "Company profile", href: "/recruiter/company", icon: Building2 },
     { label: "Jobs", href: "/recruiter/jobs", icon: Briefcase },
-    { label: "Applicants", href: "#", icon: Users, comingSoon: true },
+    { label: "Applicants", href: "/recruiter/applicants", icon: Users },
+    { label: "Interviews", href: "/recruiter/interviews", icon: CalendarClock },
+    { label: "Offers", href: "/recruiter/offers", icon: Handshake },
   ],
   placement_cell: [
     { label: "Dashboard", href: "/placement-cell", icon: LayoutDashboard },
-    { label: "Drives", href: "#", icon: Building2, comingSoon: true },
-    { label: "Reports", href: "#", icon: ClipboardList, comingSoon: true },
+    { label: "Students", href: "/placement-cell/students", icon: GraduationCap },
+    { label: "Companies", href: "/placement-cell/companies", icon: Building2 },
+    { label: "Placement drives", href: "/placement-cell/drives", icon: Megaphone },
+    { label: "Applications", href: "/placement-cell/applications", icon: ClipboardList },
+    { label: "Reports", href: "/placement-cell/reports", icon: BarChart3 },
   ],
-  admin: [{ label: "Users", href: "/admin", icon: Users }],
+  admin: [
+    { label: "Users", href: "/admin", icon: Users },
+    { label: "Departments", href: "/admin/departments", icon: Landmark },
+  ],
 };
 
 function initials(text: string): string {
@@ -166,12 +181,15 @@ export function AppShell({
   );
 }
 
-/** The white header bar at the top of a page: a title and an optional subtitle. */
-export function PageHeader({ title, subtitle }: { title: string; subtitle?: string }) {
+/** The white header bar at the top of a page: a title, an optional subtitle and optional buttons on the right. */
+export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: React.ReactNode }) {
   return (
-    <header className="border-b bg-card px-8 py-6">
-      <h1 className="text-2xl font-bold">{title}</h1>
-      {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
+    <header className="flex flex-wrap items-center gap-4 border-b bg-card px-8 py-6">
+      <div className="min-w-0 flex-1">
+        <h1 className="text-2xl font-bold">{title}</h1>
+        {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
+      </div>
+      {actions}
     </header>
   );
 }

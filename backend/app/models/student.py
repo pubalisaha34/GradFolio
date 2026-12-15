@@ -4,7 +4,7 @@ from datetime import date
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Date, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy import Boolean, Date, ForeignKey, Integer, Numeric, String, Text, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin
@@ -29,6 +29,8 @@ class StudentProfile(TimestampMixin, Base):
     graduation_year: Mapped[int | None] = mapped_column(Integer)
     active_backlogs: Mapped[int] = mapped_column(Integer, default=0)
     achievements: Mapped[str | None] = mapped_column(Text)
+    # Set by the placement cell once the academic details are checked against college records (FR-P1).
+    records_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
     user: Mapped["User"] = relationship(back_populates="student_profile")
     department: Mapped[Department | None] = relationship()
