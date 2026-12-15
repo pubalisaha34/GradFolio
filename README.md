@@ -67,6 +67,15 @@ Demo accounts (password for all: `Password123`):
 
 Stop with `Ctrl+C`, or `docker compose down`. Add `-v` to also delete the database.
 
+### In GitHub Codespaces
+
+The same commands work in a codespace. Run them in the codespace terminal, then open the
+**Ports** tab and click the globe icon next to port **3000**. The web app forwards every
+`/api/...` request to the backend for you, so you only ever need port 3000.
+
+If you stop the codespace (or it times out), your files and database are kept. When you open
+it again, run `docker compose up -d` to start the app again.
+
 ## Running it without Docker (for development)
 
 You need Python 3.12+, Node.js 22+ and PostgreSQL 16 (or just start the database with
