@@ -37,7 +37,7 @@ from app.schemas.student import (
     StudentProfileUpdate,
     StudentSummary,
 )
-from app.services.eligibility import check_eligibility
+from app.services.matching import refresh_match
 from app.services.profile import profile_completeness
 from app.services.resumes import latest_analysis
 from app.services.skills import get_or_create_skills
@@ -181,18 +181,21 @@ def get_my_dashboard(
     open_jobs = db.scalars(select(Job).where(Job.status == JobStatus.OPEN).order_by(Job.created_at.desc()))
     job_cards = []
     for job in open_jobs:
-        reasons = check_eligibility(student, job)
+        # Eligibility gate first; the match score only exists for eligible jobs (app/services/matching.py).
+        result = refresh_match(db, student, job)
         job_cards.append(
             JobCard(
                 job_id=job.job_id,
                 title=job.title,
                 company_name=job.company.name,
-                is_eligible=not reasons,
-                ineligibility_reasons=reasons,
+                is_eligible=result.is_eligible,
+                ineligibility_reasons=result.ineligibility_reasons or [],
+                match_score=result.overall_score,
             )
         )
-    # Eligible jobs first (the eligibility gate comes before any ranking).
-    job_cards.sort(key=lambda card: not card.is_eligible)
+    db.commit()
+    # Eligible jobs first, best match first (the eligibility gate comes before any ranking).
+    job_cards.sort(key=lambda card: (not card.is_eligible, -(card.match_score or 0)))
 
     # The newest resume analysis gives the two indicative resume scores.
     analysis = latest_analysis(student)

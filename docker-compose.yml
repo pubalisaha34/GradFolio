@@ -56,10 +56,15 @@ services:
       MINIO_ACCESS_KEY: gradfolio
       MINIO_SECRET_KEY: gradfolio-secret
       MINIO_BUCKET: resumes
+      # Job matching: the all-MiniLM-L6-v2 model (~90 MB) is downloaded on first use and
+      # kept in the "modelcache" volume. Set SEMANTIC_BACKEND=lexical to never load it.
+      SEMANTIC_BACKEND: ${SEMANTIC_BACKEND:-auto}
+      HF_HOME: /app/.cache/huggingface
     ports:
       - "8000:8000"
     volumes:
       - resumefiles:/app/storage
+      - modelcache:/app/.cache/huggingface
     depends_on:
       db:
         condition: service_healthy
@@ -79,3 +84,4 @@ volumes:
   pgdata:
   miniodata:
   resumefiles:
+  modelcache:
