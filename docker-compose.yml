@@ -1,0 +1,50 @@
+# Runs the whole of GradFolio: PostgreSQL, the FastAPI backend and the Next.js frontend.
+#
+#   docker compose up --build                              # start everything
+#   docker compose exec backend python -m scripts.seed     # add demo accounts (once)
+#
+# Then open http://localhost:3000 (app) and http://localhost:8000/docs (API docs).
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: gradfolio
+      POSTGRES_PASSWORD: gradfolio
+      POSTGRES_DB: gradfolio
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gradfolio"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://gradfolio:gradfolio@db:5432/gradfolio
+      # Local development only. Use a long random secret anywhere else.
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-only-secret-change-me-in-production-0000}
+      CORS_ORIGINS: http://localhost:3000
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # The browser calls the API directly, so this is the address as seen from your computer.
+        NEXT_PUBLIC_API_URL: http://localhost:8000/api
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
