@@ -13,6 +13,8 @@ Two storage classes implement these, so the code does not care where files live:
   Docker Compose). The same class works with AWS S3 by changing the endpoint.
   When STORAGE_BACKEND is "minio", it is wrapped in `FallbackStorage`, so uploads
   still work on local disk if MinIO is not running.
+- `DatabaseStorage` keeps files in the `stored_files` table in PostgreSQL. Used for
+  online hosting (see DEPLOY.md), where the server's disk is wiped on every restart.
 
 Which one is used is decided by the STORAGE_BACKEND setting (see app/core/config.py).
 The database only stores the key (`resumes.file_key`), never the PDF itself.
@@ -139,6 +141,47 @@ class FallbackStorage:
                 pass
 
 
+class DatabaseStorage:
+    """Store each file as a row of the `stored_files` table (app/models/stored_file.py).
+
+    Free hosting plans give the app a disk that is wiped whenever it restarts or sleeps,
+    but the database is kept, so the PDFs are kept there. Resumes are at most a few MB
+    (MAX_RESUME_SIZE_MB), which PostgreSQL handles without trouble.
+    """
+
+    def __init__(self, session_factory=None) -> None:
+        if session_factory is None:
+            from app.db.session import SessionLocal
+
+            session_factory = SessionLocal
+        self.session_factory = session_factory
+
+    def save(self, key: str, data: bytes, content_type: str = "application/pdf") -> None:
+        from app.models.stored_file import StoredFile
+
+        with self.session_factory() as db:
+            db.merge(StoredFile(file_key=key, data=data, content_type=content_type))
+            db.commit()
+
+    def load(self, key: str) -> bytes:
+        from app.models.stored_file import StoredFile
+
+        with self.session_factory() as db:
+            row = db.get(StoredFile, key)
+            if row is None:
+                raise FileNotFoundError(key)
+            return row.data
+
+    def delete(self, key: str) -> None:
+        from app.models.stored_file import StoredFile
+
+        with self.session_factory() as db:
+            row = db.get(StoredFile, key)
+            if row is not None:
+                db.delete(row)
+                db.commit()
+
+
 @lru_cache
 def get_storage() -> Storage:
     """The storage chosen in the settings. Used as a FastAPI dependency, so tests can swap it."""
@@ -154,4 +197,6 @@ def get_storage() -> Storage:
         return FallbackStorage(minio, LocalStorage(settings.local_storage_dir))
     if settings.storage_backend == "local":
         return LocalStorage(settings.local_storage_dir)
-    raise ValueError(f"Unknown STORAGE_BACKEND: {settings.storage_backend!r} (use 'local' or 'minio')")
+    if settings.storage_backend == "database":
+        return DatabaseStorage()
+    raise ValueError(f"Unknown STORAGE_BACKEND: {settings.storage_backend!r} (use 'local', 'minio' or 'database')")

@@ -1,0 +1,28 @@
+# Render Blueprint: lets Render set up GradFolio from this file (see DEPLOY.md).
+# One free web service runs the whole app (web app + API) from deploy/Dockerfile.
+# The database is a free Neon PostgreSQL database; you paste its URL when Render asks.
+services:
+  - type: web
+    name: gradfolio
+    runtime: docker
+    plan: free
+    region: singapore          # closest Render region to India
+    dockerfilePath: ./deploy/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit  # redeploy whenever main changes
+    envVars:
+      - key: DATABASE_URL
+        sync: false            # Render asks you for it: paste the Neon connection string
+      - key: JWT_SECRET_KEY
+        generateValue: true    # Render makes a long random secret; nobody needs to see it
+      - key: ENVIRONMENT
+        value: production
+      - key: STORAGE_BACKEND
+        value: database        # resume PDFs are kept in PostgreSQL (the free disk is wiped on restart)
+      - key: SEMANTIC_BACKEND
+        value: lexical         # 512 MB is too little for the MiniLM model; see DEPLOY.md
+      - key: SEED_DEMO_DATA
+        value: "true"          # adds the demo accounts on first start (safe to repeat)
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "240"           # stay logged in through a whole presentation

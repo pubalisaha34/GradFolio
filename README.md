@@ -54,6 +54,11 @@ parsing and indicative scoring.
 | Admin | Create accounts of any role, disable or re-enable them; add, rename and delete departments |
 | Not built yet | OCR for scanned resumes |
 
+## Putting it online
+
+To get a permanent public link for free (Render + Neon, no installs on your computer), follow
+[DEPLOY.md](DEPLOY.md).
+
 ## Running it with Docker (easiest)
 
 You need [Docker Desktop](https://www.docker.com/products/docker-desktop/).

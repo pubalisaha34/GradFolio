@@ -23,6 +23,7 @@ from app.api.routes import (
 from app.core.config import get_settings
 
 settings = get_settings()
+settings.check_production_settings()
 
 app = FastAPI(title=settings.app_name, version="0.1.0")
 

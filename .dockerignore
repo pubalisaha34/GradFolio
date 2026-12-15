@@ -1,0 +1,13 @@
+# Used by deploy/Dockerfile (built from the repository root).
+.git
+.github
+**/node_modules
+**/.next
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.env
+**/.env.local
+backend/storage
+backend/tests
