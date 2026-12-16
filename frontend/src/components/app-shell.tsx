@@ -30,6 +30,7 @@ import {
   Megaphone,
   User as UserIcon,
   Users,
+  Route,
 } from "lucide-react";
 
 import type { Role } from "@/lib/api";
@@ -53,6 +54,7 @@ const NAV_ITEMS: Record<Role, NavItem[]> = {
     { label: "Resume analysis", href: "/student/resume", icon: FileText },
     { label: "Domain readiness", href: "/student/readiness", icon: Target },
     { label: "Jobs and matches", href: "/student/jobs", icon: Briefcase },
+    { label: "Skill roadmap", href: "/student/roadmap", icon: Route },
     { label: "Applications", href: "/student/applications", icon: ClipboardList },
     { label: "Notifications", href: "/student/notifications", icon: Bell },
   ],

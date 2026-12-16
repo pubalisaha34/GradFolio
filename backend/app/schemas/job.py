@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 from app.models.enums import ApplicationStatus, JobStatus
+from app.schemas.insights import MatchFactor, WhyMatch
 from app.schemas.student import DepartmentOut, ORMModel
 
 # Statuses a recruiter may set. "pending_approval" is reserved for a placement-cell approval step.
@@ -126,6 +127,7 @@ class StudentJobCard(BaseModel):
     matched_count: int
     partial_count: int
     missing_count: int
+    factors: list[MatchFactor] = []  # points each factor adds to the match score (eligible jobs only)
     application: ApplicationBrief | None
 
 
@@ -135,6 +137,7 @@ class StudentJobDetail(BaseModel):
     application: ApplicationBrief | None
     can_apply: bool
     cannot_apply_reason: str | None
+    why_match: WhyMatch | None = None  # "Why this job matches", for eligible students
 
 
 # --- Applications ------------------------------------------------------------

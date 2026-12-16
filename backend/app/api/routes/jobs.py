@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_student
 from app.db.session import get_db
+from app.insights.explain import factor_breakdown, why_this_job_matches
 from app.models import Application, ApplicationStatus, Job, JobMatchResult, JobStatus, RequirementType, StudentProfile
 from app.schemas.job import ApplicationBrief, ApplicationOut, MatchOut, StudentJobCard, StudentJobDetail
 from app.services.jobs import job_out, skill_names
@@ -91,6 +92,7 @@ def list_jobs(student: StudentProfile = Depends(get_current_student), db: Sessio
                 matched_count=len(result.matched_skills or []),
                 partial_count=len(result.partial_skills or []),
                 missing_count=len(result.missing_skills or []),
+                factors=factor_breakdown(result.explanation["components"]) if result.explanation else [],
                 application=_brief(_application(student, job.job_id)),
             )
         )
@@ -112,6 +114,7 @@ def get_job(
     return StudentJobDetail(
         job=job_out(job), match=_match_out(result), application=_brief(application),
         can_apply=reason is None, cannot_apply_reason=reason,
+        why_match=why_this_job_matches(result.explanation["components"]) if result.explanation else None,
     )
 
 

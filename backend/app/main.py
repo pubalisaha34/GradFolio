@@ -20,6 +20,7 @@ from app.api.routes import (
     recruiter,
     recruiter_jobs,
     resumes,
+    roadmap,
     students,
 )
 from app.core.config import get_settings
@@ -52,5 +53,6 @@ for router in (
     placement.router,  # placement cell dashboard, drives and reports
     placement_analytics.router,  # placement cell analytics, nudges and report exports
     notifications.router,  # in-app notifications, for every role
+    roadmap.router,  # skill-gap roadmap for a target job or domain, for students
 ):
     app.include_router(router, prefix=settings.api_prefix)

@@ -4,6 +4,7 @@
  */
 
 import type { ApplicationStatus, Department } from "@/lib/api";
+import type { MatchFactor, WhyMatch } from "@/lib/insights";
 
 export type JobStatus = "draft" | "pending_approval" | "open" | "closed";
 
@@ -127,6 +128,7 @@ export interface StudentJobCard {
   matched_count: number;
   partial_count: number;
   missing_count: number;
+  factors: MatchFactor[]; // points each factor adds (eligible jobs only)
   application: ApplicationBrief | null;
 }
 
@@ -136,6 +138,7 @@ export interface StudentJobDetail {
   application: ApplicationBrief | null;
   can_apply: boolean;
   cannot_apply_reason: string | null;
+  why_match: WhyMatch | null;
 }
 
 export interface Application {
