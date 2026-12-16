@@ -47,7 +47,7 @@ export default function StudentsPage() {
   return (
     <>
       <PageHeader title="Students" subtitle="Verify academic records so eligibility is checked against trusted data." />
-      <div className="grid gap-6 p-8 xl:grid-cols-[minmax(0,1fr)_420px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 p-8 xl:grid-cols-[minmax(0,1fr)_420px]">
         <Card>
           <CardHeader>
             <CardTitle className="text-lg">Student records ({list.data?.length ?? 0})</CardTitle>

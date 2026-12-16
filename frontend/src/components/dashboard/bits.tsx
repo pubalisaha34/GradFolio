@@ -202,11 +202,11 @@ export function Td({ children, className }: { children?: React.ReactNode; classN
   return <td className={cn("px-3 py-3 align-middle", className)}>{children}</td>;
 }
 
-/** Wraps a table so wide tables scroll sideways on small screens. */
+/** Wraps a table so wide tables scroll sideways on small screens instead of squeezing their columns. */
 export function TableWrap({ children }: { children: React.ReactNode }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-sm">{children}</table>
+      <table className="w-full min-w-[40rem] text-sm">{children}</table>
     </div>
   );
 }

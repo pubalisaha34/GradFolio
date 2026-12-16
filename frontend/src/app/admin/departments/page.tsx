@@ -71,9 +71,9 @@ export default function DepartmentsPage() {
                     />
                   </li>
                 ) : (
-                  <li key={d.department_id} className="flex items-center gap-4 py-3">
+                  <li key={d.department_id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
                     <span className="w-16 font-semibold">{d.code}</span>
-                    <span className="flex-1">{d.name}</span>
+                    <span className="min-w-40 flex-1">{d.name}</span>
                     <span className="text-sm text-muted-foreground">{d.students} students</span>
                     <Button variant="ghost" size="icon-sm" aria-label={`Edit ${d.code}`} onClick={() => setEditing(d.department_id)}>
                       <Pencil className="size-4" />

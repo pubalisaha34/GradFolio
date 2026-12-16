@@ -67,10 +67,10 @@ export default function AdminHome() {
             <ErrorText>{error || actionError}</ErrorText>
             <ul className="divide-y">
               {shown.map((u) => (
-                <li key={u.user_id} className="flex items-center gap-4 py-3">
-                  <div className="min-w-0 flex-1">
+                <li key={u.user_id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+                  <div className="min-w-48 flex-1">
                     <p className="font-medium">{u.display_name}</p>
-                    <p className="text-sm text-muted-foreground">{u.email}</p>
+                    <p className="text-sm break-all text-muted-foreground">{u.email}</p>
                   </div>
                   <Badge variant="secondary">{ROLE_LABEL[u.role]}</Badge>
                   {u.is_active ? <Pill tone="green">Active</Pill> : <Pill tone="red">Disabled</Pill>}

@@ -2,7 +2,8 @@
 
 /**
  * The frame around every logged-in page: the navy sidebar on the left and the
- * page content on the right (see the dashboard mockup).
+ * page content on the right (see the dashboard mockup). On phones and tablets
+ * the sidebar becomes a slide-in menu opened from a top bar.
  *
  * It also guards the page: visitors who are not logged in are sent to /login,
  * and users of another role are sent to their own dashboard.
@@ -10,7 +11,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   BarChart3,
   Bell,
@@ -24,6 +25,7 @@ import {
   LayoutDashboard,
   Landmark,
   LogOut,
+  Menu,
   PieChart,
   Target,
   type LucideIcon,
@@ -31,6 +33,7 @@ import {
   User as UserIcon,
   Users,
   Route,
+  X,
 } from "lucide-react";
 
 import type { Role } from "@/lib/api";
@@ -124,99 +127,189 @@ function RouteGuard({ role }: { role: Role }) {
   return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Loading…</div>;
 }
 
-/** The sidebar and page, for a logged-in user of the right role. */
+/**
+ * The sidebar and page, for a logged-in user of the right role.
+ *
+ * From the lg breakpoint (1024px) up the sidebar is always shown on the left.
+ * On phones and tablets it is hidden behind a menu button in a slim top bar
+ * and slides in from the left as a drawer.
+ */
 function Shell({ role, children }: { role: Role; children: React.ReactNode }) {
-  const { user, logout } = useAuth();
-  const router = useRouter();
   const pathname = usePathname();
   // Only polled once the user is known to be logged in with the right role.
   const unread = useUnreadCount();
+  // The drawer remembers the page it was opened on, so it closes by itself after navigating.
+  const [menuOpenOn, setMenuOpenOn] = useState<string | null>(null);
+  const menuOpen = menuOpenOn === pathname;
+  const setMenuOpen = (open: boolean) => setMenuOpenOn(open ? pathname : null);
 
+  // While the drawer is open: Escape closes it and the page behind does not scroll.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpenOn(null);
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
+
+  return (
+    <div className="flex min-h-screen flex-col lg:flex-row">
+      {/* Top bar on phones and tablets */}
+      <header className="sticky top-0 z-30 flex h-14 items-center gap-2 bg-sidebar px-3 text-sidebar-foreground lg:hidden">
+        <button
+          onClick={() => setMenuOpen(true)}
+          className="rounded-lg p-2 text-sidebar-muted transition-colors hover:bg-sidebar-active hover:text-white"
+          aria-label="Open menu"
+          aria-expanded={menuOpen}
+          aria-controls="app-menu"
+        >
+          <Menu className="size-5" />
+        </button>
+        <Logo small />
+        <NotificationBell role={role} count={unread} />
+      </header>
+
+      {/* Sidebar: always visible on large screens */}
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col bg-sidebar px-4 py-6 text-sidebar-foreground lg:flex">
+        <SidebarContent role={role} unread={unread} />
+      </aside>
+
+      {/* The same sidebar as a drawer on phones and tablets */}
+      {menuOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+          <div className="absolute inset-0 bg-black/50" onClick={() => setMenuOpen(false)} />
+          <aside
+            id="app-menu"
+            className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col overflow-y-auto bg-sidebar px-4 py-5 text-sidebar-foreground shadow-xl animate-in slide-in-from-left duration-200"
+          >
+            <SidebarContent role={role} unread={unread} onClose={() => setMenuOpen(false)} />
+          </aside>
+        </div>
+      )}
+
+      <main data-app-main className="min-w-0 flex-1">
+        {children}
+      </main>
+    </div>
+  );
+}
+
+function Logo({ small = false }: { small?: boolean }) {
+  return (
+    <>
+      <div
+        className={cn(
+          "flex items-center justify-center rounded-lg bg-brand font-bold text-sidebar",
+          small ? "size-8 text-base" : "size-10 text-lg",
+        )}
+      >
+        G
+      </div>
+      <span className={cn("flex-1 font-semibold text-white", small ? "text-lg" : "text-xl")}>GradFolio</span>
+    </>
+  );
+}
+
+/** Logo, navigation links and the signed-in user, shared by the sidebar and the drawer. */
+function SidebarContent({ role, unread, onClose }: { role: Role; unread: number; onClose?: () => void }) {
+  const { user, logout } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
   const name = user!.display_name;
 
   return (
-    <div className="flex min-h-screen">
-      <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col bg-sidebar px-4 py-6 text-sidebar-foreground">
-        <div className="flex items-center gap-3 px-2">
-          <div className="flex size-10 items-center justify-center rounded-lg bg-brand text-lg font-bold text-sidebar">
-            G
-          </div>
-          <span className="flex-1 text-xl font-semibold text-white">GradFolio</span>
+    <>
+      <div className="flex items-center gap-3 px-2">
+        <Logo />
+        {onClose ? (
+          <button
+            onClick={onClose}
+            className="rounded-lg p-2 text-sidebar-muted transition-colors hover:bg-sidebar-active hover:text-white"
+            aria-label="Close menu"
+          >
+            <X className="size-5" />
+          </button>
+        ) : (
           <NotificationBell role={role} count={unread} />
-        </div>
+        )}
+      </div>
 
-        <p className="mt-8 px-2 text-xs font-semibold tracking-wider text-sidebar-muted uppercase">
-          {ROLE_LABEL[role]}
-        </p>
-        <nav className="mt-3 flex flex-col gap-1">
-          {NAV_ITEMS[role].map((item) => {
-            const active = pathname === item.href;
-            const Icon = item.icon;
-            if (item.comingSoon) {
-              return (
-                <span
-                  key={item.label}
-                  title="Coming in a later version"
-                  className="flex cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-sidebar-muted/70"
-                >
-                  <Icon className="size-4" />
-                  {item.label}
-                </span>
-              );
-            }
+      <p className="mt-8 px-2 text-xs font-semibold tracking-wider text-sidebar-muted uppercase">
+        {ROLE_LABEL[role]}
+      </p>
+      <nav className="mt-3 flex flex-col gap-1">
+        {NAV_ITEMS[role].map((item) => {
+          const active = pathname === item.href;
+          const Icon = item.icon;
+          if (item.comingSoon) {
             return (
-              <Link
+              <span
                 key={item.label}
-                href={item.href}
-                className={cn(
-                  "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors hover:bg-sidebar-active",
-                  active && "border-l-4 border-brand bg-sidebar-active font-semibold text-white",
-                )}
+                title="Coming in a later version"
+                className="flex cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-sidebar-muted/70"
               >
                 <Icon className="size-4" />
-                <span className="flex-1">{item.label}</span>
-                {item.href === notificationsPath(role) && <UnreadBadge count={unread} />}
-              </Link>
+                {item.label}
+              </span>
             );
-          })}
-        </nav>
+          }
+          return (
+            <Link
+              key={item.label}
+              href={item.href}
+              className={cn(
+                "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors hover:bg-sidebar-active",
+                active && "border-l-4 border-brand bg-sidebar-active font-semibold text-white",
+              )}
+            >
+              <Icon className="size-4" />
+              <span className="flex-1">{item.label}</span>
+              {item.href === notificationsPath(role) && <UnreadBadge count={unread} />}
+            </Link>
+          );
+        })}
+      </nav>
 
-        <div className="mt-auto flex items-center gap-3 rounded-lg bg-sidebar-active px-3 py-3">
-          <div className="flex size-9 items-center justify-center rounded-full bg-brand text-sm font-bold text-sidebar">
-            {initials(name)}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-white">{name}</p>
-            <p className="text-xs text-sidebar-muted">{ROLE_LABEL[role]}</p>
-          </div>
-          <button
-            onClick={() => {
-              logout();
-              router.replace("/login");
-            }}
-            className="rounded p-1 text-sidebar-muted hover:text-white"
-            aria-label="Log out"
-            title="Log out"
-          >
-            <LogOut className="size-4" />
-          </button>
+      <div className="mt-auto flex items-center gap-3 rounded-lg bg-sidebar-active px-3 py-3 max-lg:mt-8">
+        <div className="flex size-9 items-center justify-center rounded-full bg-brand text-sm font-bold text-sidebar">
+          {initials(name)}
         </div>
-      </aside>
-
-      <main className="min-w-0 flex-1">{children}</main>
-    </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-white">{name}</p>
+          <p className="text-xs text-sidebar-muted">{ROLE_LABEL[role]}</p>
+        </div>
+        <button
+          onClick={() => {
+            logout();
+            router.replace("/login");
+          }}
+          className="rounded p-1 text-sidebar-muted hover:text-white"
+          aria-label="Log out"
+          title="Log out"
+        >
+          <LogOut className="size-4" />
+        </button>
+      </div>
+    </>
   );
 }
 
 /** The white header bar at the top of a page: a title, an optional subtitle and optional buttons on the right. */
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: React.ReactNode }) {
   return (
-    <header className="flex flex-wrap items-center gap-4 border-b bg-card px-8 py-6">
-      <div className="min-w-0 flex-1">
-        <h1 className="text-2xl font-bold">{title}</h1>
+    <header className="flex flex-wrap items-center gap-4 border-b bg-card px-4 py-5 sm:px-8 sm:py-6">
+      <div className="min-w-0 flex-[1_1_16rem]">
+        <h1 className="text-xl font-bold sm:text-2xl">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
       </div>
-      {actions}
+      {/* On phones the buttons get their own row under the title; from sm up they sit beside it as before. */}
+      {actions && <div className="flex w-full flex-wrap items-center gap-2 sm:contents">{actions}</div>}
     </header>
   );
 }
