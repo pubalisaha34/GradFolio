@@ -2,6 +2,7 @@
  * The two indicative score cards and the suggestions list (mockup 2, right side).
  */
 
+import { BulletFeedbackCard } from "@/components/resume/bullet-feedback";
 import { ScoreRing, scoreColor } from "@/components/score-ring";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ResumeAnalysis, ScoreCheck } from "@/lib/api";
@@ -45,6 +46,10 @@ export function ScorePanel({ analysis }: { analysis: ResumeAnalysis | null }) {
           ))}
         </CardContent>
       </Card>
+
+      {analysis.bullet_feedback?.length > 0 && (
+        <BulletFeedbackCard points={analysis.bullet_feedback} summary={analysis.bullet_summary} />
+      )}
 
       <Card>
         <CardHeader className="flex flex-row items-start justify-between gap-4">

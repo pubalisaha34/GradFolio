@@ -1,11 +1,17 @@
-"""Steps 3.1 and 3.3: check that an upload is a usable PDF, then read its text and layout.
+"""Steps 3.1 and 3.3: check that an upload is a usable PDF or Word file, then read its text and layout.
 
 PyMuPDF gives us the text in small pieces called *spans*, each with its font,
 size, boldness and position on the page. We join the spans of one visual line
 into a `Line`, and keep the style details because they help find headings later.
+
+Word files (.docx) are read with python-docx. They have no page positions, so each
+paragraph becomes one `Line` with its font size, boldness and indent, in reading order.
+Every later step works the same way for both kinds of file.
 """
 
+import io
 import re
+import zipfile
 from collections import Counter
 from dataclasses import dataclass, field
 
@@ -56,14 +62,39 @@ _SUBSET_PREFIX = re.compile(r"^[A-Z]{6}\+")
 MIN_TEXT_CHARS = 150
 
 
+DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+
+def file_kind(data: bytes) -> str | None:
+    """'pdf', 'docx' or None, from the file's first bytes (not its name, which can be wrong)."""
+    if data[:1024].lstrip().startswith(b"%PDF-"):
+        return "pdf"
+    if data[:4] == b"PK\x03\x04":
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                if "word/document.xml" in archive.namelist():
+                    return "docx"
+        except zipfile.BadZipFile:
+            return None
+    return None
+
+
 def validate_upload(data: bytes, filename: str, content_type: str | None, max_bytes: int, max_pages: int) -> None:
     """Step 3.1: reject files we cannot or should not parse, with a clear reason."""
-    if not filename.lower().endswith(".pdf") and content_type != "application/pdf":
-        raise ResumeValidationError("Please upload your resume as a PDF file.")
+    name = filename.lower()
+    if name.endswith(".doc") or content_type == "application/msword":
+        raise ResumeValidationError(
+            "Old Word files (.doc) cannot be read. Please save it as .docx or PDF and upload that."
+        )
+    if not name.endswith((".pdf", ".docx")) and content_type not in ("application/pdf", DOCX_TYPE):
+        raise ResumeValidationError("Please upload your resume as a PDF or Word (.docx) file.")
     if len(data) == 0:
         raise ResumeValidationError("The file is empty.")
     if len(data) > max_bytes:
         raise ResumeValidationError(f"The file is too large. The limit is {max_bytes // (1024 * 1024)} MB.")
+    if name.endswith(".docx") or content_type == DOCX_TYPE:
+        _validate_docx(data, max_pages)
+        return
     # Every real PDF starts with "%PDF-". This catches renamed Word files or images.
     if not data[:1024].lstrip().startswith(b"%PDF-"):
         raise ResumeValidationError("This file is not a valid PDF.")
@@ -85,6 +116,29 @@ def validate_upload(data: bytes, filename: str, content_type: str | None, max_by
             "We could not find any text in this PDF. It looks like a scanned image. "
             "Please export your resume from Word, Google Docs or LaTeX as a PDF and upload that."
         )
+
+
+def _validate_docx(data: bytes, max_pages: int) -> None:
+    if file_kind(data) != "docx":
+        raise ResumeValidationError("This file is not a valid Word (.docx) document.")
+    try:
+        extracted = extract_docx(data)
+    except Exception as exc:
+        raise ResumeValidationError("This Word file could not be opened. It may be damaged.") from exc
+    if extracted.page_count > max_pages:
+        raise ResumeValidationError(
+            f"The resume has {extracted.page_count} pages. Please keep it to {max_pages} pages or fewer."
+        )
+    if len(extracted.text.strip()) < MIN_TEXT_CHARS:
+        raise ResumeValidationError(
+            "We could not find enough text in this Word file. If your resume is a picture or uses text boxes "
+            "only, please export it as a PDF and upload that."
+        )
+
+
+def extract_file(data: bytes) -> ExtractedPdf:
+    """Read a PDF or a Word file, whichever this is."""
+    return extract_docx(data) if file_kind(data) == "docx" else extract_pdf(data)
 
 
 def extract_pdf(data: bytes) -> ExtractedPdf:
@@ -131,8 +185,15 @@ def extract_pdf(data: bytes) -> ExtractedPdf:
                         )
                     )
 
-            if _looks_multi_column(page_lines, page.rect.width):
+            split = _column_split(page_lines, page.rect.width)
+            if split is not None:
                 multi_column_pages += 1
+                # Read the left column top to bottom, then the right one, as a person would.
+                # Lines that start left of the gap belong to the left column (or span both,
+                # like a name across the top of the page).
+                left = [ln for ln in page_lines if ln.x0 < split - 2]
+                right = [ln for ln in page_lines if ln.x0 >= split - 2]
+                page_lines = _merge_same_row(left) + _merge_same_row(right)
             else:
                 # In a single column, pieces at the same height belong to one line:
                 # a "●" bullet and its text, or a heading and its right-aligned date.
@@ -205,7 +266,11 @@ def _font_family(font_name: str) -> str:
 
 
 def _looks_multi_column(lines: list[Line], page_width: float) -> bool:
-    """Guess whether the page has two columns of text side by side.
+    return _column_split(lines, page_width) is not None
+
+
+def _column_split(lines: list[Line], page_width: float) -> float | None:
+    """Guess whether the page has two columns of text side by side; return where the right one starts.
 
     Idea: in a column layout, many lines start at the same left edge in the middle of
     the page (the second column) while, at the same height, other lines sit to their
@@ -213,7 +278,7 @@ def _looks_multi_column(lines: list[Line], page_width: float) -> bool:
     such as a right-aligned date are ignored.
     """
     if len(lines) < 10:
-        return False
+        return None
     # Left edges, rounded to 10 points, that are shared by at least 4 lines.
     edges = Counter(round(line.x0, -1) for line in lines)
     starts = sorted(edge for edge, count in edges.items() if count >= 4)
@@ -225,5 +290,210 @@ def _looks_multi_column(lines: list[Line], page_width: float) -> bool:
             right = [ln for ln in lines if round(ln.x0, -1) == right_edge and len(ln.text) >= 15]
             side_by_side = sum(1 for r in right if any(lf.y0 < r.y1 and r.y0 < lf.y1 for lf in left))
             if side_by_side >= 4:
+                # The right column starts at the smallest left edge of its lines.
+                return min(ln.x0 for ln in right)
+    return None
+
+
+# --- Word (.docx) files ------------------------------------------------------------
+
+# Word measures sizes in EMU (English Metric Units): 12,700 per point.
+_EMU_PER_PT = 12700
+_W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+_LIST_STYLE = re.compile(r"list|bullet", re.IGNORECASE)
+_BULLET_START = re.compile(r"^\s*(?:[•●▪◦‣∙·➢➤►▸\-*–]|\d{1,2}[.)])\s")
+# Rough words per page, used when the file does not say how many pages it has.
+_WORDS_PER_PAGE = 550
+
+
+def extract_docx(data: bytes) -> ExtractedPdf:
+    """Read a Word file into the same structure as a PDF.
+
+    - Paragraphs become lines, with their font size and boldness (from the text itself or its style).
+    - Paragraphs in a bulleted or numbered list get a "•" in front, so they look like bullet points.
+    - Tab stops ("Infosys<tab>Jun 2024 - Present") become a wide gap, like a right-aligned date in a PDF.
+    - A table row with short cells ("B.Tech | NSEC | 2027 | 8.5") becomes one line with gaps between cells.
+      A table used for page layout (cells with many paragraphs, e.g. a sidebar) is read cell by cell.
+    - The page header comes first, because many templates put the contact details there.
+    """
+    import docx  # imported here so PDF-only use does not need python-docx loaded
+    from docx.table import Table
+    from docx.text.paragraph import Paragraph
+
+    document = docx.Document(io.BytesIO(data))
+    default_size = _docx_size(document.styles["Normal"]) or 11.0
+    lines: list[Line] = []
+    size_usage: Counter[float] = Counter()
+    font_usage: Counter[str] = Counter()
+    theme_font = _docx_theme_font(data)
+    stats = {"layout_tables": 0, "text_boxes": 0}
+
+    def add(text: str, size: float, bold: bool, indent: float) -> None:
+        text = " ".join(part for part in text.replace("\t", COLUMN_SEPARATOR).split(" ")).strip()
+        text = re.sub(r" {4,}", COLUMN_SEPARATOR, text)
+        if not text.strip():
+            return
+        y0 = lines[-1].y1 + 2 if lines else 0.0
+        lines.append(Line(text=text, page=0, size=size, bold=bold, x0=indent,
+                          x1=indent + len(text) * size * 0.5, y0=y0, y1=y0 + size * 1.2))
+        size_usage[size] += len(text)
+
+    def paragraph_style(paragraph) -> tuple[float, bool]:
+        """(font size, bold) of a paragraph: what most of its characters use."""
+        style = paragraph.style
+        style_size = _docx_size(style) or default_size
+        style_bold = _docx_bold(style)
+        is_heading = style is not None and style.name.lower().startswith(("heading", "title"))
+        sizes: Counter[float] = Counter()
+        bold_chars = total = 0
+        for run in paragraph.runs:
+            n = len(run.text.strip())
+            if not n:
+                continue
+            size = run.font.size.pt if run.font.size else style_size
+            sizes[round(size, 1)] += n
+            bold = run.bold if run.bold is not None else style_bold
+            bold_chars += n if bold else 0
+            total += n
+            font_usage[run.font.name or _docx_font(style) or theme_font] += n
+        size = sizes.most_common(1)[0][0] if sizes else style_size
+        bold = bold_chars > total / 2 if total else style_bold
+        if is_heading:
+            bold, size = True, max(size, default_size + 1)
+        return size, bold
+
+    def is_list_item(paragraph) -> bool:
+        p_pr = paragraph._p.pPr
+        if p_pr is not None and p_pr.numPr is not None:
+            return True
+        style = paragraph.style
+        while style is not None:
+            if _LIST_STYLE.search(style.name or ""):
                 return True
+            s_pr = style.element.pPr
+            if s_pr is not None and s_pr.numPr is not None:
+                return True
+            style = style.base_style
+        return False
+
+    def read_paragraph(paragraph) -> None:
+        text = paragraph.text
+        size, bold = paragraph_style(paragraph)
+        indent = paragraph.paragraph_format.left_indent
+        x0 = indent / _EMU_PER_PT if indent else 0.0
+        if is_list_item(paragraph) and text.strip() and not _BULLET_START.match(text):
+            text, x0 = "• " + text.strip(), max(x0, 18.0)
+        add(text, size, bold, x0)
+        # Text boxes inside the paragraph (some templates put whole sections in them).
+        for box in paragraph._p.iter(f"{_W}txbxContent"):
+            stats["text_boxes"] += 1
+            for inner in box.iter(f"{_W}p"):
+                read_paragraph(Paragraph(inner, paragraph._parent))
+
+    def read_table(table) -> None:
+        for row in table.rows:
+            cells, seen = [], set()
+            for cell in row.cells:  # merged cells repeat; keep each once
+                if id(cell._tc) not in seen:
+                    seen.add(id(cell._tc))
+                    cells.append(cell)
+            paragraphs = [[p for p in cell.paragraphs if p.text.strip()] for cell in cells]
+            if any(len(ps) > 2 for ps in paragraphs) or any(cell.tables for cell in cells):
+                # A layout table: read each cell as its own column.
+                stats["layout_tables"] += 1
+                for cell in cells:
+                    read_blocks(cell)
+                continue
+            texts = [" ".join(p.text.strip() for p in ps) for ps in paragraphs]
+            texts = [t for t in texts if t]
+            if not texts:
+                continue
+            styles = [paragraph_style(p) for ps in paragraphs for p in ps]
+            size = max(s for s, _ in styles)
+            bold = sum(1 for _, b in styles if b) > len(styles) / 2
+            add(COLUMN_SEPARATOR.join(texts), size, bold, 0.0)
+
+    def read_blocks(container) -> None:
+        """Paragraphs and tables in document order."""
+        element = container.element.body if container is document else container._element
+        for child in element.iterchildren():
+            if child.tag == f"{_W}p":
+                read_paragraph(Paragraph(child, container))
+            elif child.tag == f"{_W}tbl":
+                read_table(Table(child, container))
+
+    for section in document.sections[:1]:
+        if not section.header.is_linked_to_previous or section is document.sections[0]:
+            read_blocks(section.header)
+    read_blocks(document)
+
+    words = sum(len(line.text.split()) for line in lines)
+    page_count = _docx_page_count(data) or max(1, -(-words // _WORDS_PER_PAGE))
+    multi_column = stats["layout_tables"] > 0 or stats["text_boxes"] > 0 or _docx_has_columns(document)
+    image_count = sum(1 for _ in document.element.body.iter(f"{_W}drawing"))
+    return ExtractedPdf(
+        lines=lines,
+        page_count=page_count,
+        page_width=595.0,
+        fonts=[name for name, _ in font_usage.most_common() if name],
+        image_count=image_count,
+        multi_column=multi_column,
+        body_font_size=size_usage.most_common(1)[0][0] if size_usage else default_size,
+        stats={"format": "docx", **stats},
+    )
+
+
+def _docx_size(style) -> float | None:
+    """A style's font size in points, following its parent styles."""
+    while style is not None:
+        if style.font is not None and style.font.size:
+            return style.font.size.pt
+        style = style.base_style
+    return None
+
+
+def _docx_bold(style) -> bool:
+    while style is not None:
+        if style.font is not None and style.font.bold is not None:
+            return bool(style.font.bold)
+        style = style.base_style
+    return False
+
+
+def _docx_font(style) -> str | None:
+    while style is not None:
+        if style.font is not None and style.font.name:
+            return style.font.name
+        style = style.base_style
+    return None
+
+
+def _docx_theme_font(data: bytes) -> str:
+    """The document's default body font (Word's theme "minor" font, e.g. Calibri)."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            theme = archive.read("word/theme/theme1.xml").decode("utf-8", "ignore")
+    except (KeyError, zipfile.BadZipFile):
+        return "Calibri"
+    match = re.search(r"<a:minorFont>\s*<a:latin typeface=\"([^\"]+)\"", theme)
+    return match.group(1) if match else "Calibri"
+
+
+def _docx_page_count(data: bytes) -> int | None:
+    """Pages as Word saved them in docProps/app.xml (missing in files made by other tools)."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            app = archive.read("docProps/app.xml").decode("utf-8", "ignore")
+    except (KeyError, zipfile.BadZipFile):
+        return None
+    match = re.search(r"<Pages>(\d+)</Pages>", app)
+    return int(match.group(1)) if match and int(match.group(1)) > 0 else None
+
+
+def _docx_has_columns(document) -> bool:
+    """True if a page section is set to two or more newspaper-style columns."""
+    for section in document.sections:
+        cols = section._sectPr.find(f"{_W}cols")
+        if cols is not None and int(cols.get(f"{_W}num", "1")) > 1:
+            return True
     return False

@@ -2,7 +2,7 @@
 
 The flow for a student (DFD process 3.0, then 4.0):
 
-1. POST /students/me/resumes              upload a PDF -> it is checked, stored and parsed
+1. POST /students/me/resumes              upload a PDF or .docx -> it is checked, stored and parsed
 2. GET  /students/me/resumes/{id}         read what the parser found (with confidence values)
 3. PUT  /students/me/resumes/{id}/verify  send back the corrected data -> it is saved to the
                                           profile and the indicative scores are computed
@@ -22,8 +22,8 @@ from app.core.config import get_settings
 from app.db.session import get_db
 from app.domains.service import save_assessment
 from app.models import ParseStatus, Resume, StudentProfile
-from app.resume.extract import ResumeValidationError, validate_upload
-from app.resume.parser import parse_resume
+from app.resume.extract import DOCX_TYPE, ResumeValidationError, file_kind, validate_upload
+from app.resume.parser import parse_file
 from app.schemas.resume import ResumeDetail, ResumeSummary, VerifiedResume, VerifyResult
 from app.services.resumes import (
     analyse_resume,
@@ -49,7 +49,7 @@ def _own_resume(student: StudentProfile, resume_id: int) -> Resume:
 
 @router.post("", response_model=ResumeDetail, status_code=status.HTTP_201_CREATED)
 def upload_resume(
-    file: UploadFile = File(description="The resume as a PDF"),
+    file: UploadFile = File(description="The resume as a PDF or Word (.docx) file"),
     student: StudentProfile = Depends(get_current_student),
     db: Session = Depends(get_db),
     storage: Storage = Depends(get_storage),
@@ -67,16 +67,17 @@ def upload_resume(
     except ResumeValidationError as error:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error))
 
-    # Step 3.2: store the PDF under a new version number. The database keeps only the key.
+    # Step 3.2: store the file under a new version number. The database keeps only the key.
     version_no = next_version_no(student)
-    file_key = f"resumes/{student.student_id}/v{version_no}-{uuid.uuid4().hex[:8]}.pdf"
-    storage.save(file_key, data)
+    extension = "docx" if file_kind(data) == "docx" else "pdf"
+    file_key = f"resumes/{student.student_id}/v{version_no}-{uuid.uuid4().hex[:8]}.{extension}"
+    storage.save(file_key, data, DOCX_TYPE if extension == "docx" else "application/pdf")
 
     resume = Resume(file_key=file_key, version_no=version_no, original_filename=filename[:255])
 
     # Steps 3.3 to 3.7: parse. A parser error should not lose the upload, so it is recorded.
     try:
-        resume.parsed_data = parse_resume(data)
+        resume.parsed_data = parse_file(data, filename)
         resume.parse_status = ParseStatus.PARSED
     except Exception:
         log.exception("Parsing resume %s failed", file_key)
@@ -107,16 +108,18 @@ def download_resume(
     student: StudentProfile = Depends(get_current_student),
     storage: Storage = Depends(get_storage),
 ) -> Response:
-    """The original PDF, so the review screen can show it next to the extracted fields."""
+    """The original file (PDF or .docx), so the student can compare it with the extracted fields."""
     resume = _own_resume(student, resume_id)
     try:
         data = storage.load(resume.file_key)
     except Exception:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="The file is no longer in storage")
+    is_docx = resume.file_key.endswith(".docx")
+    extension = "docx" if is_docx else "pdf"
     return Response(
         content=data,
-        media_type="application/pdf",
-        headers={"Content-Disposition": f'inline; filename="resume-v{resume.version_no}.pdf"'},
+        media_type=DOCX_TYPE if is_docx else "application/pdf",
+        headers={"Content-Disposition": f'{"attachment" if is_docx else "inline"}; filename="resume-v{resume.version_no}.{extension}"'},
     )
 
 

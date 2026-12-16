@@ -1,0 +1,265 @@
+{
+  "tagline_header.pdf": {
+    "contact": {
+      "name": "Priyanka Nair",
+      "email": "priyanka.nair.demo@example.com",
+      "phone": "9962044871",
+      "linkedin": null,
+      "github": "github.com/priyanka-nair-demo"
+    },
+    "sections": [
+      "education",
+      "experience",
+      "skills",
+      "projects"
+    ],
+    "education": [
+      {
+        "institution": "PSG College of Technology",
+        "degree": "B.E. (Computer Engineering)",
+        "end_year": 2024,
+        "score": 8.7
+      }
+    ],
+    "skills": [
+      "Ruby",
+      "JavaScript",
+      "TypeScript",
+      "React",
+      "Ruby on Rails",
+      "PostgreSQL",
+      "Redis",
+      "AWS",
+      "Docker"
+    ],
+    "projects": [
+      "DevLog – a markdown blog engine"
+    ],
+    "experience": [
+      {
+        "organization": "Freshworks",
+        "role": "Software Engineer I",
+        "start": "2024-07"
+      },
+      {
+        "organization": "Chargebee",
+        "role": "Software Engineering Intern",
+        "start": "2024-01"
+      }
+    ],
+    "certifications": [],
+    "achievements": 0
+  },
+  "right_sidebar.pdf": {
+    "contact": {
+      "name": "Sourav Mondal",
+      "email": "sourav.mondal.demo@example.com",
+      "phone": "7044098765",
+      "linkedin": "linkedin.com/in/sourav-mondal-demo",
+      "github": null
+    },
+    "sections": [
+      "experience",
+      "projects",
+      "education",
+      "skills",
+      "certifications"
+    ],
+    "education": [
+      {
+        "institution": "Kalyani Government Engineering College",
+        "degree": "B.Tech, Electrical Engineering",
+        "end_year": 2025,
+        "score": 8.02
+      }
+    ],
+    "skills": [
+      "AWS",
+      "Terraform",
+      "Kubernetes",
+      "Docker",
+      "Jenkins",
+      "GitHub Actions",
+      "Linux",
+      "Bash",
+      "Python"
+    ],
+    "projects": [
+      "Kubernetes Autoscaling Demo",
+      "Infra-as-Code Starter Kit"
+    ],
+    "experience": [
+      {
+        "organization": "Tata Consultancy Services",
+        "role": "DevOps Intern",
+        "start": "2025-06"
+      }
+    ],
+    "certifications": [
+      "AWS Certified Solutions Architect – Associate",
+      "CKA"
+    ],
+    "achievements": 0
+  },
+  "prose_cv.pdf": {
+    "contact": {
+      "name": "Amit Kumar Yadav",
+      "email": "amit.yadav.demo@example.com",
+      "phone": "9450012345",
+      "linkedin": null,
+      "github": null
+    },
+    "sections": [
+      "summary",
+      "education",
+      "skills",
+      "experience",
+      "projects"
+    ],
+    "education": [
+      {
+        "institution": "Dr. A.P.J. Abdul Kalam Technical University",
+        "degree": "B.Tech (Computer Science)",
+        "end_year": 2025,
+        "score": 72.0
+      },
+      {
+        "institution": "UP Board",
+        "degree": "12th",
+        "end_year": 2021,
+        "score": 81.0
+      },
+      {
+        "institution": "UP Board",
+        "degree": "10th",
+        "end_year": 2019,
+        "score": 85.0
+      }
+    ],
+    "skills": [
+      "Java",
+      "JSP",
+      "Servlets",
+      "HTML",
+      "CSS",
+      "MySQL",
+      "Oracle Database"
+    ],
+    "projects": [
+      "Online Examination System"
+    ],
+    "experience": [
+      {
+        "organization": "Ducat India",
+        "role": "Java Developer Intern",
+        "start": "2025-01"
+      }
+    ],
+    "certifications": [],
+    "achievements": 0
+  },
+  "ece_month_range.pdf": {
+    "contact": {
+      "name": "Debjani Chatterjee",
+      "email": "debjani.c.demo@example.com",
+      "phone": "8337011234",
+      "linkedin": "linkedin.com/in/debjani-demo",
+      "github": null
+    },
+    "sections": [
+      "education",
+      "experience",
+      "projects",
+      "skills",
+      "achievements"
+    ],
+    "education": [
+      {
+        "institution": "Institute of Engineering & Management",
+        "degree": "B.Tech in Electronics & Communication Engineering",
+        "end_year": 2026,
+        "score": 9.01
+      }
+    ],
+    "skills": [
+      "Verilog",
+      "MATLAB",
+      "Python",
+      "HFSS",
+      "FPGA",
+      "Embedded C",
+      "Arduino",
+      "PCB Design"
+    ],
+    "projects": [
+      "FPGA-based Traffic Light Controller"
+    ],
+    "experience": [
+      {
+        "organization": "DRDO (DLRL)",
+        "role": "Intern",
+        "start": "2025-05"
+      },
+      {
+        "organization": "IIT Kharagpur",
+        "role": "Summer Research Intern",
+        "start": "2024-06"
+      }
+    ],
+    "certifications": [],
+    "achievements": 1
+  },
+  "docx_contact_table.docx": {
+    "contact": {
+      "name": "Farhan Qureshi",
+      "email": "farhan.q.demo@example.com",
+      "phone": "9811022334",
+      "linkedin": null,
+      "github": "github.com/farhan-q-demo"
+    },
+    "sections": [
+      "education",
+      "experience",
+      "projects",
+      "skills",
+      "certifications"
+    ],
+    "education": [
+      {
+        "institution": "Jamia Millia Islamia",
+        "degree": "M.Tech",
+        "end_year": 2026,
+        "score": 8.6
+      },
+      {
+        "institution": "Galgotias University",
+        "degree": "B.Tech",
+        "end_year": 2024,
+        "score": 7.95
+      }
+    ],
+    "skills": [
+      "Python",
+      "SQL",
+      "PyTorch",
+      "XGBoost",
+      "Pandas",
+      "Tableau",
+      "Apache Spark"
+    ],
+    "projects": [
+      "Urdu OCR"
+    ],
+    "experience": [
+      {
+        "organization": "Paytm",
+        "role": "Data Science Intern",
+        "start": "2025-02"
+      }
+    ],
+    "certifications": [
+      "TensorFlow Developer Certificate"
+    ],
+    "achievements": 0
+  }
+}

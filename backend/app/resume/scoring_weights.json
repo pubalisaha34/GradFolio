@@ -11,7 +11,9 @@
     "quantified_results": 10,
     "certifications_or_achievements": 7,
     "length": 5,
-    "no_first_person": 3
+    "no_first_person": 3,
+    "bullet_strength": 12,
+    "verb_variety": 3
   },
   "ats": {
     "text_layer": 15,
@@ -21,7 +23,10 @@
     "simple_fonts": 10,
     "no_images": 10,
     "page_count": 10,
-    "skills_keywords": 5
+    "skills_keywords": 5,
+    "font_size": 5,
+    "date_consistency": 5,
+    "experience_dates": 5
   },
   "limits": {
     "good_skill_count": 8,

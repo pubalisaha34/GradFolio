@@ -97,6 +97,31 @@ class ScoreCheck(BaseModel):
     suggestion: str | None
 
 
+class BulletIssue(BaseModel):
+    id: str  # weak_start, tense, no_action_verb, no_number, no_result, too_short, too_long, filler, passive, first_person
+    message: str
+
+
+class BulletFeedback(BaseModel):
+    """Feedback on one bullet point (app/resume/bullets.py)."""
+
+    text: str
+    where: str  # e.g. "Project: Gitlytics" or "Summer Intern at Ericsson"
+    score: int  # 0 to 100
+    verdict: Literal["strong", "good", "weak"]
+    issues: list[BulletIssue]
+    strengths: list[str]
+
+
+class BulletSummary(BaseModel):
+    total: int = 0
+    strong: int = 0
+    good: int = 0
+    weak: int = 0
+    average: float = 0.0
+    repeated_verbs: list[str] = []
+
+
 class ResumeAnalysisOut(BaseModel):
     analysis_id: int
     quality_score: Decimal | None
@@ -104,6 +129,9 @@ class ResumeAnalysisOut(BaseModel):
     feedback_text: str | None
     quality_checks: list[ScoreCheck]
     ats_checks: list[ScoreCheck]
+    # Empty for analyses saved before line-by-line feedback existed.
+    bullet_feedback: list[BulletFeedback] = []
+    bullet_summary: BulletSummary = BulletSummary()
     disclaimer: str
     created_at: datetime
 
@@ -137,6 +165,12 @@ class ProfileChanges(BaseModel):
     certifications_added: int
     achievements_added: int
     filled_in: list[str]  # profile fields that were empty and are now set, e.g. ["CGPA"]
+    # Items that an earlier verified resume had put in the profile and the new one no longer has.
+    # Items the student added by hand on the profile page are never removed.
+    skills_removed: int = 0
+    projects_removed: int = 0
+    experiences_removed: int = 0
+    certifications_removed: int = 0
 
 
 class VerifyResult(BaseModel):

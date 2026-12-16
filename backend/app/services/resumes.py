@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Certification, Experience, Project, Resume, ResumeAnalysis, StudentProfile
 from app.resume.scoring import feedback_summary, score_resume
+from app.resume.skills import normalise_skill
 from app.schemas.resume import ProfileChanges, ResumeAnalysisOut, ResumeDetail, ResumeSummary, VerifiedResume
 from app.services.skills import get_or_create_skills
 
@@ -28,24 +29,77 @@ def _same(a: str | None, b: str | None) -> bool:
     return (a or "").strip().lower() == (b or "").strip().lower()
 
 
+def _previously_verified(student: StudentProfile) -> dict[str, set[str]]:
+    """Names of everything the student's earlier verified resumes put in the profile, lower case.
+
+    Used to replace, not only add: an item that came from an earlier resume and is not in the
+    new one is removed. Anything else in the profile was added by hand and is kept.
+    """
+    found: dict[str, set[str]] = {"skills": set(), "projects": set(), "experience": set(), "certifications": set()}
+    for resume in student.resumes:
+        verified = (resume.parsed_data or {}).get("verified") or {}
+        found["skills"] |= {_key(normalise_skill(s)[0]) for s in verified.get("skills", [])}
+        found["projects"] |= {_key(p.get("title")) for p in verified.get("projects", [])}
+        found["experience"] |= {_key(e.get("organization")) + "|" + _key(e.get("role_title"))
+                                for e in verified.get("experience", [])}
+        found["certifications"] |= {_key(c.get("name")) for c in verified.get("certifications", [])}
+    return found
+
+
+def _key(value: str | None) -> str:
+    return (value or "").strip().lower()
+
+
 def apply_verified_resume(db: Session, student: StudentProfile, data: VerifiedResume) -> ProfileChanges:
     """Copy the verified resume into the profile tables (DFD step 3.9).
 
-    Nothing already in the profile is deleted or overwritten: new skills, projects,
-    experience and certifications are *added*, skipping ones that are already there
-    (same name, ignoring case). CGPA and graduation year are only filled in when
-    they are empty, because the placement cell verifies those.
+    The newest verified resume *replaces* what earlier resumes put in the profile:
+    - new skills, projects, experience and certifications are added (same name, ignoring
+      case, counts as already there; a project's description and tech stack are updated);
+    - items that came from an earlier verified resume but are not in this one are removed;
+    - items the student added by hand on the profile page are never removed.
+    CGPA and graduation year are only filled in when they are empty, because the placement
+    cell verifies those.
     """
-    # Skills: existing + new, normalised to canonical names.
+    earlier = _previously_verified(student)
+
+    # Skills: existing + new, normalised to canonical names; drop old resume-only skills.
     before = {s.skill_id for s in student.skills}
-    current_names = [s.canonical_name for s in student.skills]
-    student.skills = get_or_create_skills(db, current_names + data.skills)
+    new_skills = get_or_create_skills(db, data.skills)
+    new_names = {_key(s.canonical_name) for s in new_skills} | {_key(s) for s in data.skills}
+    kept = [s for s in student.skills if _key(s.canonical_name) not in earlier["skills"] or _key(s.canonical_name) in new_names]
+    skills_removed = len(student.skills) - len(kept)
+    student.skills = get_or_create_skills(db, [s.canonical_name for s in kept] + [s.canonical_name for s in new_skills])
     db.flush()  # gives new skills their ids
     skills_added = sum(1 for s in student.skills if s.skill_id not in before)
 
+    new_titles = {_key(p.title) for p in data.projects}
+    stale = [p for p in student.projects if _key(p.title) in earlier["projects"] and _key(p.title) not in new_titles]
+    for project in stale:
+        student.projects.remove(project)
+    projects_removed = len(stale)
+
+    new_jobs = {_key(e.organization) + "|" + _key(e.role_title) for e in data.experience}
+    stale = [e for e in student.experiences
+             if _key(e.organization) + "|" + _key(e.role_title) in earlier["experience"]
+             and _key(e.organization) + "|" + _key(e.role_title) not in new_jobs]
+    for experience in stale:
+        student.experiences.remove(experience)
+    experiences_removed = len(stale)
+
+    new_certs = {_key(c.name) for c in data.certifications}
+    stale = [c for c in student.certifications if _key(c.name) in earlier["certifications"] and _key(c.name) not in new_certs]
+    for certification in stale:
+        student.certifications.remove(certification)
+    certifications_removed = len(stale)
+
     projects_added = 0
     for item in data.projects:
-        if any(_same(p.title, item.title) for p in student.projects):
+        existing = next((p for p in student.projects if _same(p.title, item.title)), None)
+        if existing is not None:
+            # The newer resume may describe the same project better.
+            existing.description = item.description or existing.description
+            existing.tech_stack = item.tech_stack or existing.tech_stack
             continue
         project = Project(title=item.title, description=item.description, tech_stack=item.tech_stack)
         # Link the project to skills from its tech stack ("Python, Flask" -> Python, Flask).
@@ -96,6 +150,10 @@ def apply_verified_resume(db: Session, student: StudentProfile, data: VerifiedRe
         certifications_added=certifications_added,
         achievements_added=len(new_points),
         filled_in=filled_in,
+        skills_removed=skills_removed,
+        projects_removed=projects_removed,
+        experiences_removed=experiences_removed,
+        certifications_removed=certifications_removed,
     )
 
 
@@ -126,6 +184,8 @@ def analysis_out(analysis: ResumeAnalysis | None) -> ResumeAnalysisOut | None:
         feedback_text=analysis.feedback_text,
         quality_checks=details.get("quality_checks", []),
         ats_checks=details.get("ats_checks", []),
+        bullet_feedback=details.get("bullet_feedback", []),
+        bullet_summary=details.get("bullet_summary") or {},
         disclaimer=details.get("disclaimer", ""),
         created_at=analysis.created_at,
     )

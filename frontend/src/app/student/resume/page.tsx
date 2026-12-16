@@ -3,7 +3,7 @@
 /**
  * Resume analysis page (mockup 2).
  *
- * 1. The student uploads a PDF. The backend checks it, stores it and extracts the fields.
+ * 1. The student uploads a PDF or Word file. The backend checks it, stores it and extracts the fields.
  * 2. The extracted fields appear in an editable form with confidence badges.
  * 3. "Confirm and calculate scores" saves the corrected data to the profile and shows the
  *    indicative Resume Quality and ATS-style scores with suggestions.
@@ -46,7 +46,7 @@ export default function ResumePage() {
     <>
       <PageHeader
         title="Resume analysis"
-        subtitle="Upload your resume as a PDF. Check what we extracted, then get indicative quality and ATS-style scores."
+        subtitle="Upload your resume as a PDF or Word file. Check what we extracted, then get indicative quality and ATS-style scores with line-by-line feedback."
       />
       <div className="flex flex-col gap-6 p-8">
         <div className="grid gap-6 lg:grid-cols-3">
@@ -128,18 +128,18 @@ function UploadCard({ onUploaded }: { onUploaded: (resume: ResumeDetail) => void
     <Card>
       <CardHeader>
         <CardTitle className="text-lg">Upload a resume</CardTitle>
-        <CardDescription>PDF only, up to 5 MB and 4 pages. Scanned images cannot be read.</CardDescription>
+        <CardDescription>PDF or Word (.docx), up to 5 MB and 4 pages. Scanned images cannot be read.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <input
           ref={input}
           type="file"
-          accept="application/pdf,.pdf"
+          accept="application/pdf,.pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.docx"
           className="hidden"
           onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])}
         />
         <Button onClick={() => input.current?.click()} disabled={uploading} size="lg">
-          <FileUp /> {uploading ? "Uploading and reading…" : "Choose PDF"}
+          <FileUp /> {uploading ? "Uploading and reading…" : "Choose file"}
         </Button>
         {error && <p className="text-sm text-destructive">{error}</p>}
       </CardContent>
@@ -176,12 +176,20 @@ function ResumeView({ resumeId, onVerified }: { resumeId: number; onVerified: ()
         c.achievements_added && `${c.achievements_added} achievements`,
         ...c.filled_in,
       ].filter(Boolean);
+      // A newer resume replaces what an older one had put in the profile.
+      const removed = [
+        c.skills_removed && `${c.skills_removed} skills`,
+        c.projects_removed && `${c.projects_removed} projects`,
+        c.experiences_removed && `${c.experiences_removed} internships`,
+        c.certifications_removed && `${c.certifications_removed} certifications`,
+      ].filter(Boolean);
       setMessage({
         ok: true,
         text:
           `Scores calculated: quality ${Math.round(Number(result.resume.analysis?.quality_score))}, ` +
           `ATS-style ${Math.round(Number(result.resume.analysis?.ats_score))}. ` +
-          (added.length ? `Added to your profile: ${added.join(", ")}.` : "Your profile already had all of this."),
+          (added.length ? `Added to your profile: ${added.join(", ")}.` : "Your profile already had all of this.") +
+          (removed.length ? ` Removed because your earlier resume had them and this one does not: ${removed.join(", ")}.` : ""),
       });
       reload();
       onVerified();
@@ -202,7 +210,7 @@ function ResumeView({ resumeId, onVerified }: { resumeId: number; onVerified: ()
           <CardDescription>
             {data.original_filename} · version {data.version_no} ·{" "}
             <a href="#" onClick={(e) => { e.preventDefault(); openPdf(resumeId); }} className="text-primary hover:underline">
-              open the PDF
+              open the original file
             </a>
             . Check each field before your scores are calculated.
           </CardDescription>
@@ -227,7 +235,7 @@ function ResumeView({ resumeId, onVerified }: { resumeId: number; onVerified: ()
   );
 }
 
-/** The PDF needs the login token, so fetch it and open it as a temporary browser URL. */
+/** The file needs the login token, so fetch it and open it as a temporary browser URL (a .docx downloads). */
 async function openPdf(resumeId: number) {
   const response = await fetch(`${API_URL}/students/me/resumes/${resumeId}/file`, {
     headers: { Authorization: `Bearer ${tokenStore.get()}` },
