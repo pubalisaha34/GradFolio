@@ -15,6 +15,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
 import { PageHeader } from "@/components/app-shell";
+import { BackToList } from "@/components/mobile-view";
 import { MatchExplanation } from "@/components/jobs/match-explanation";
 import { FactorStrip } from "@/components/jobs/why-match";
 import { scoreColor } from "@/components/score-ring";
@@ -25,6 +26,7 @@ import { api } from "@/lib/api";
 import { formatCtc, type StudentJobCard, type StudentJobDetail } from "@/lib/jobs";
 import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
+import { revealDetail } from "@/lib/reveal";
 
 export default function StudentJobsPage() {
   return (
@@ -52,11 +54,16 @@ function JobsBrowser() {
   if (jobs.data.length === 0) return <p className="p-8 text-muted-foreground">No open jobs right now. Check back soon.</p>;
 
   const selectedId = Number(params.get("job")) || jobs.data[0].job_id;
-  const select = (id: number) => router.replace(`${pathname}?job=${id}`, { scroll: false });
+  // Phones and tablets show the list and the chosen job as two screens; picking a job opens it.
+  const detailOpen = params.has("job");
+  const select = (id: number) => {
+    router.replace(`${pathname}?job=${id}`, { scroll: false });
+    revealDetail("job-detail");
+  };
 
   return (
     <div className="grid gap-6 p-8 xl:grid-cols-5">
-      <ul className="flex flex-col gap-3 xl:col-span-2">
+      <ul className={cn("flex flex-col gap-3 xl:col-span-2", detailOpen && "max-lg:hidden")}>
         {jobs.data.map((job) => (
           <li key={job.job_id}>
             <button
@@ -99,7 +106,11 @@ function JobsBrowser() {
         ))}
       </ul>
 
-      <div className="xl:col-span-3">
+      <div
+        id="job-detail"
+        className={cn("scroll-mt-20 max-lg:flex max-lg:flex-col max-lg:gap-3 xl:col-span-3", !detailOpen && "max-lg:hidden")}
+      >
+        <BackToList label="All jobs" onClick={() => router.replace(pathname, { scroll: false })} />
         {/* `key` reloads the panel when another job is picked. */}
         <JobPanel key={selectedId} jobId={selectedId} onApplied={jobs.reload} />
       </div>

@@ -15,6 +15,7 @@ import { FileUp } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { PageHeader } from "@/components/app-shell";
+import { MobileSection, MobileTabs } from "@/components/mobile-view";
 import { ReviewForm } from "@/components/resume/review-form";
 import { ScorePanel } from "@/components/resume/score-panel";
 import { Badge } from "@/components/ui/badge";
@@ -35,12 +36,15 @@ export default function ResumePage() {
   const versions = useApi<ResumeSummary[]>("/students/me/resumes");
   // Which version is open. null = the newest one.
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  // Phones and tablets show one step at a time (upload, review, scores), picked from the tabs.
+  const [tab, setTab] = useState<string | null>(null);
 
   if (versions.loading && !versions.data) return <p className="p-8 text-muted-foreground">Loading…</p>;
   if (versions.error) return <p className="p-8 text-destructive">Could not load your resumes: {versions.error}</p>;
 
   const list = versions.data ?? [];
   const openId = selectedId ?? list[0]?.resume_id ?? null;
+  const activeTab = tab ?? (openId === null ? "upload" : list[0]?.parse_status === "verified" ? "scores" : "review");
 
   return (
     <>
@@ -49,54 +53,79 @@ export default function ResumePage() {
         subtitle="Upload your resume as a PDF or Word file. Check what we extracted, then get indicative quality and ATS-style scores with line-by-line feedback."
       />
       <div className="flex flex-col gap-6 p-8">
-        <div className="grid gap-6 lg:grid-cols-3">
-          <UploadCard
-            onUploaded={(resume) => {
-              setSelectedId(resume.resume_id);
-              versions.reload();
-            }}
+        {openId !== null && (
+          <MobileTabs
+            tabs={[
+              { key: "upload", label: `Upload and versions (${list.length})` },
+              { key: "review", label: "Review details" },
+              { key: "scores", label: "Scores and feedback" },
+            ]}
+            active={activeTab}
+            onChange={setTab}
           />
-          {list.length > 0 && (
-            <Card className="lg:col-span-2">
-              <CardHeader>
-                <CardTitle className="text-lg">Versions</CardTitle>
-                <CardDescription>Every upload is kept as a new version.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ul className="divide-y border-t">
-                  {list.map((r) => (
-                    <li key={r.resume_id}>
-                      <button
-                        onClick={() => setSelectedId(r.resume_id)}
-                        className={cn(
-                          "flex w-full items-center gap-3 px-2 py-3 text-left text-sm hover:bg-secondary",
-                          r.resume_id === openId && "bg-secondary font-semibold",
-                        )}
-                      >
-                        <span className="w-10 text-muted-foreground">v{r.version_no}</span>
-                        <span className="min-w-0 flex-1 truncate">{r.original_filename}</span>
-                        <span className="hidden text-muted-foreground sm:inline">
-                          {new Date(r.uploaded_at).toLocaleDateString()}
-                        </span>
-                        {r.quality_score !== null && (
-                          <span className="text-muted-foreground">
-                            Quality {Math.round(Number(r.quality_score))} · ATS {Math.round(Number(r.ats_score))}
+        )}
+        <MobileSection id="upload" active={activeTab}>
+          <div className="grid gap-6 lg:grid-cols-3">
+            <UploadCard
+              onUploaded={(resume) => {
+                setSelectedId(resume.resume_id);
+                setTab("review");
+                versions.reload();
+              }}
+            />
+            {list.length > 0 && (
+              <Card className="lg:col-span-2">
+                <CardHeader>
+                  <CardTitle className="text-lg">Versions</CardTitle>
+                  <CardDescription>Every upload is kept as a new version.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <ul className="divide-y border-t">
+                    {list.map((r) => (
+                      <li key={r.resume_id}>
+                        <button
+                          onClick={() => {
+                            setSelectedId(r.resume_id);
+                            setTab("review");
+                          }}
+                          className={cn(
+                            "flex w-full items-center gap-3 px-2 py-3 text-left text-sm hover:bg-secondary",
+                            r.resume_id === openId && "bg-secondary font-semibold",
+                          )}
+                        >
+                          <span className="w-10 text-muted-foreground">v{r.version_no}</span>
+                          <span className="min-w-0 flex-1 truncate">{r.original_filename}</span>
+                          <span className="hidden text-muted-foreground sm:inline">
+                            {new Date(r.uploaded_at).toLocaleDateString()}
                           </span>
-                        )}
-                        <Badge variant={r.parse_status === "verified" ? "default" : "secondary"}>
-                          {STATUS_LABEL[r.parse_status]}
-                        </Badge>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
-          )}
-        </div>
+                          {r.quality_score !== null && (
+                            <span className="text-muted-foreground">
+                              Quality {Math.round(Number(r.quality_score))} · ATS {Math.round(Number(r.ats_score))}
+                            </span>
+                          )}
+                          <Badge variant={r.parse_status === "verified" ? "default" : "secondary"}>
+                            {STATUS_LABEL[r.parse_status]}
+                          </Badge>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </MobileSection>
 
         {/* `key` gives each version a fresh view (and form state) when switching. */}
-        {openId !== null && <ResumeView key={openId} resumeId={openId} onVerified={versions.reload} />}
+        {openId !== null && (
+          <ResumeView
+            key={openId}
+            resumeId={openId}
+            onVerified={versions.reload}
+            tab={activeTab}
+            onShowScores={() => setTab("scores")}
+          />
+        )}
       </div>
     </>
   );
@@ -149,7 +178,18 @@ function UploadCard({ onUploaded }: { onUploaded: (resume: ResumeDetail) => void
 
 // --- One version: review form and scores --------------------------------------
 
-function ResumeView({ resumeId, onVerified }: { resumeId: number; onVerified: () => void }) {
+function ResumeView({
+  resumeId,
+  onVerified,
+  tab,
+  onShowScores,
+}: {
+  resumeId: number;
+  onVerified: () => void;
+  /** The step shown on phones and tablets. */
+  tab: string;
+  onShowScores: () => void;
+}) {
   const { data, error, loading, reload } = useApi<ResumeDetail>(`/students/me/resumes/${resumeId}`);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -193,6 +233,7 @@ function ResumeView({ resumeId, onVerified }: { resumeId: number; onVerified: ()
       });
       reload();
       onVerified();
+      onShowScores();
       // The scores appear at the top of the page; bring them into view.
       scores.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (err) {
@@ -204,33 +245,37 @@ function ResumeView({ resumeId, onVerified }: { resumeId: number; onVerified: ()
 
   return (
     <div className="grid gap-6 xl:grid-cols-5">
-      <Card className="xl:col-span-3">
-        <CardHeader>
-          <CardTitle className="text-lg">Extracted information</CardTitle>
-          <CardDescription>
-            {data.original_filename} · version {data.version_no} ·{" "}
-            <a href="#" onClick={(e) => { e.preventDefault(); openPdf(resumeId); }} className="text-primary hover:underline">
-              open the original file
-            </a>
-            . Check each field before your scores are calculated.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {message && (
-            <p className={message.ok ? "text-sm text-success" : "text-sm text-destructive"}>{message.text}</p>
-          )}
-          {!parsed || parsed.error ? (
-            <p className="text-sm text-destructive">
-              {parsed?.error ?? "This resume could not be read."} You can still add your details on the My profile page.
-            </p>
-          ) : (
-            <ReviewForm parsed={parsed} saving={saving} message={message} onSubmit={verify} />
-          )}
-        </CardContent>
-      </Card>
-      <div ref={scores} className="scroll-mt-4 xl:col-span-2">
-        <ScorePanel analysis={data.analysis} />
-      </div>
+      <MobileSection id="review" active={tab}>
+        <Card className="xl:col-span-3">
+          <CardHeader>
+            <CardTitle className="text-lg">Extracted information</CardTitle>
+            <CardDescription>
+              {data.original_filename} · version {data.version_no} ·{" "}
+              <a href="#" onClick={(e) => { e.preventDefault(); openPdf(resumeId); }} className="text-primary hover:underline">
+                open the original file
+              </a>
+              . Check each field before your scores are calculated.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            {message && (
+              <p className={message.ok ? "text-sm text-success" : "text-sm text-destructive"}>{message.text}</p>
+            )}
+            {!parsed || parsed.error ? (
+              <p className="text-sm text-destructive">
+                {parsed?.error ?? "This resume could not be read."} You can still add your details on the My profile page.
+              </p>
+            ) : (
+              <ReviewForm parsed={parsed} saving={saving} message={message} onSubmit={verify} />
+            )}
+          </CardContent>
+        </Card>
+      </MobileSection>
+      <MobileSection id="scores" active={tab}>
+        <div ref={scores} className="scroll-mt-20 lg:scroll-mt-4 xl:col-span-2">
+          <ScorePanel analysis={data.analysis} />
+        </div>
+      </MobileSection>
     </div>
   );
 }

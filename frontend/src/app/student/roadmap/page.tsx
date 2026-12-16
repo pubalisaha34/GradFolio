@@ -12,10 +12,10 @@
  * Everything is about the student's own profile. Nothing ranks or compares students.
  */
 
-import { ArrowRight, BookOpen, CheckCircle2, CircleAlert, CircleDashed, Hammer, TrendingUp } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle2, ChevronDown, CircleAlert, CircleDashed, Hammer, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 
 import { PageHeader } from "@/components/app-shell";
 import { ScoreRing } from "@/components/score-ring";
@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatPoints, type Roadmap, type RoadmapItem, type RoadmapTargets } from "@/lib/insights";
 import { useApi } from "@/lib/use-api";
+import { cn } from "@/lib/utils";
 
 export default function RoadmapPage() {
   return (
@@ -94,6 +95,8 @@ function RoadmapBrowser() {
 
 function RoadmapView({ path }: { path: string }) {
   const { data, error, loading } = useApi<Roadmap>(path);
+  // Phones and tablets show one step open at a time; tap a step's title to open it.
+  const [openStep, setOpenStep] = useState<number | null>(1);
   if (loading && !data) return <p className="text-muted-foreground">Building your roadmap…</p>;
   if (!data) return <p className="text-destructive">Could not load this roadmap: {error}</p>;
 
@@ -126,7 +129,11 @@ function RoadmapView({ path }: { path: string }) {
             {data.milestones.map((m) => (
               <li key={m.step}>
                 <Card>
-                  <CardHeader className="flex flex-row items-start gap-4">
+                  <CardHeader
+                    className="flex flex-row items-start gap-4 max-lg:cursor-pointer"
+                    onClick={() => setOpenStep((cur) => (cur === m.step ? null : m.step))}
+                    aria-expanded={openStep === m.step}
+                  >
                     <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
                       {m.step}
                     </span>
@@ -135,8 +142,11 @@ function RoadmapView({ path }: { path: string }) {
                       <CardDescription>{m.why}</CardDescription>
                     </div>
                     <PointsBadge points={m.points} upTo={!isJob || m.items.some((i) => i.kind !== "skill")} />
+                    <ChevronDown
+                      className={cn("size-5 shrink-0 text-muted-foreground transition-transform lg:hidden", openStep === m.step && "rotate-180")}
+                    />
                   </CardHeader>
-                  <CardContent className="flex flex-col gap-4">
+                  <CardContent className={cn("flex flex-col gap-4", openStep !== m.step && "max-lg:hidden")}>
                     {m.tip && m.items.every((i) => i.note !== m.tip) && (
                       <p className="text-sm text-muted-foreground">{m.tip}</p>
                     )}
@@ -151,7 +161,8 @@ function RoadmapView({ path }: { path: string }) {
         )}
       </div>
 
-      <div className="flex flex-col gap-6">
+      {/* On phones and tablets the summary comes first, above the steps. */}
+      <div className="flex flex-col gap-6 max-lg:order-first">
         <Card>
           <CardHeader>
             <CardTitle className="text-lg">{data.target_name}</CardTitle>

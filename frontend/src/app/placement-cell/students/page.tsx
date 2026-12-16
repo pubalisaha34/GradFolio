@@ -28,6 +28,8 @@ import { api, type Department } from "@/lib/api";
 import { jsonInit, type StudentRecord, type StudentRecordDetail } from "@/lib/dashboard-api";
 import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
+import { revealDetail } from "@/lib/reveal";
+import { BackToList } from "@/components/mobile-view";
 
 export default function StudentsPage() {
   const departments = useApi<Department[]>("/departments");
@@ -48,7 +50,8 @@ export default function StudentsPage() {
     <>
       <PageHeader title="Students" subtitle="Verify academic records so eligibility is checked against trusted data." />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 p-8 xl:grid-cols-[minmax(0,1fr)_420px]">
-        <Card>
+        {/* Phones and tablets: the list and the chosen student are two screens. */}
+        <Card className={cn(selected !== null && "max-lg:hidden")}>
           <CardHeader>
             <CardTitle className="text-lg">Student records ({list.data?.length ?? 0})</CardTitle>
             {/* Filters in one row above the table */}
@@ -94,7 +97,10 @@ export default function StudentsPage() {
                   {list.data.map((s) => (
                     <tr
                       key={s.student_id}
-                      onClick={() => setSelected(s.student_id)}
+                      onClick={() => {
+                        setSelected(s.student_id);
+                        revealDetail("student-detail");
+                      }}
                       className={cn("cursor-pointer hover:bg-muted/40", s.student_id === selected && "bg-primary/5")}
                     >
                       <Td>
@@ -126,9 +132,12 @@ export default function StudentsPage() {
         </Card>
 
         {selected !== null ? (
-          <StudentPanel key={selected} studentId={selected} departments={departments.data ?? []} onSaved={list.reload} />
+          <div id="student-detail" className="min-w-0 scroll-mt-20 max-lg:flex max-lg:flex-col max-lg:gap-3">
+            <BackToList label="All students" onClick={() => setSelected(null)} />
+            <StudentPanel key={selected} studentId={selected} departments={departments.data ?? []} onSaved={list.reload} />
+          </div>
         ) : (
-          <Card className="self-start p-6 text-sm text-muted-foreground">Select a student to see and verify their record.</Card>
+          <Card className="self-start p-6 text-sm text-muted-foreground max-lg:hidden">Select a student to see and verify their record.</Card>
         )}
       </div>
     </>

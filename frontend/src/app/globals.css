@@ -112,3 +112,39 @@
     min-width: 0;
   }
 }
+
+/*
+ * Phones: tighter cards so more fits on one screen. Only the default card
+ * spacing is changed (cards that set their own spacing keep it), and only
+ * below 640px, so tablets and desktops look exactly as before.
+ * Rows of headline number tiles (StatTile) sit two to a row.
+ */
+@media (max-width: 639.98px) {
+  [data-app-main] [data-slot="card"].py-6 {
+    padding-block: 1.25rem;
+  }
+  [data-app-main] [data-slot="card"].gap-6 {
+    gap: 1rem;
+  }
+  [data-app-main] :is([data-slot="card-header"], [data-slot="card-content"], [data-slot="card-footer"]).px-6 {
+    padding-inline: 1rem;
+  }
+  [data-app-main] .gap-6 {
+    gap: 1rem;
+  }
+  [data-app-main] .text-4xl {
+    font-size: 1.875rem;
+    line-height: 2.25rem;
+  }
+  [data-app-main] .grid:has(> [data-stat-tile]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+  [data-app-main] [data-stat-tile] {
+    padding-block: 1rem;
+  }
+  [data-app-main] [data-stat-tile] .text-sm {
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
+}

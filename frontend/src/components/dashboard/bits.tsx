@@ -129,9 +129,9 @@ export function StageBadge({ stage, status }: { stage: string; status: DriveStat
 /** A headline number card, as in the top row of the placement cell mockup. */
 export function StatTile({ label, value, note, icon: Icon }: { label: string; value: React.ReactNode; note?: string; icon?: LucideIcon }) {
   return (
-    <Card className="gap-1 py-5">
+    <Card data-stat-tile className="gap-1 py-5">
       <CardContent className="px-6">
-        <p className="flex items-center gap-2 font-medium text-muted-foreground">
+        <p className="flex items-center gap-2 font-medium text-muted-foreground max-sm:text-sm">
           {Icon && <Icon className="size-4" />}
           {label}
         </p>

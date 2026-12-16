@@ -87,6 +87,39 @@ const NAV_ITEMS: Record<Role, NavItem[]> = {
   ],
 };
 
+/** The few pages each role uses most, shown as a tab bar at the bottom of the screen on phones and tablets. */
+const TAB_ITEMS: Record<Role, NavItem[]> = {
+  student: [
+    { label: "Home", href: "/student", icon: LayoutDashboard },
+    { label: "Jobs", href: "/student/jobs", icon: Briefcase },
+    { label: "Resume", href: "/student/resume", icon: FileText },
+    { label: "Applied", href: "/student/applications", icon: ClipboardList },
+  ],
+  recruiter: [
+    { label: "Overview", href: "/recruiter", icon: LayoutDashboard },
+    { label: "Jobs", href: "/recruiter/jobs", icon: Briefcase },
+    { label: "Applicants", href: "/recruiter/applicants", icon: Users },
+    { label: "Interviews", href: "/recruiter/interviews", icon: CalendarClock },
+  ],
+  placement_cell: [
+    { label: "Home", href: "/placement-cell", icon: LayoutDashboard },
+    { label: "Students", href: "/placement-cell/students", icon: GraduationCap },
+    { label: "Drives", href: "/placement-cell/drives", icon: Megaphone },
+    { label: "Analytics", href: "/placement-cell/analytics", icon: PieChart },
+  ],
+  admin: [
+    { label: "Users", href: "/admin", icon: Users },
+    { label: "Departments", href: "/admin/departments", icon: Landmark },
+    { label: "Alerts", href: "/admin/notifications", icon: Bell },
+  ],
+};
+
+/** A tab is active on its own page and on pages below it (/recruiter/jobs/new counts as Jobs). */
+function isTabActive(href: string, pathname: string, role: Role): boolean {
+  if (pathname === href) return true;
+  return href !== DASHBOARD_PATH[role] && pathname.startsWith(`${href}/`);
+}
+
 function initials(text: string): string {
   return text
     .split(/[\s@._-]+/)
@@ -161,19 +194,54 @@ function Shell({ role, children }: { role: Role; children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
       {/* Top bar on phones and tablets */}
-      <header className="sticky top-0 z-30 flex h-14 items-center gap-2 bg-sidebar px-3 text-sidebar-foreground lg:hidden">
-        <button
-          onClick={() => setMenuOpen(true)}
-          className="rounded-lg p-2 text-sidebar-muted transition-colors hover:bg-sidebar-active hover:text-white"
-          aria-label="Open menu"
-          aria-expanded={menuOpen}
-          aria-controls="app-menu"
-        >
-          <Menu className="size-5" />
-        </button>
+      <header className="sticky top-0 z-30 flex h-14 items-center gap-2.5 bg-sidebar px-4 text-sidebar-foreground lg:hidden">
         <Logo small />
         <NotificationBell role={role} count={unread} />
       </header>
+
+      {/* Tab bar on phones and tablets: the main pages plus "More", which opens the full menu */}
+      <nav
+        aria-label="Main"
+        className="fixed inset-x-0 bottom-0 z-30 border-t bg-card pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_8px_rgba(27,37,65,0.06)] lg:hidden"
+      >
+        <div className="mx-auto flex max-w-xl">
+          {TAB_ITEMS[role].map((item) => {
+            const active = isTabActive(item.href, pathname, role);
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex h-16 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors",
+                  active && "text-primary",
+                )}
+              >
+                <span className={cn("flex h-7 w-12 items-center justify-center rounded-full", active && "bg-primary/10")}>
+                  <Icon className="size-5" />
+                </span>
+                {item.label}
+              </Link>
+            );
+          })}
+          <button
+            onClick={() => setMenuOpen(true)}
+            aria-label="More pages"
+            aria-expanded={menuOpen}
+            aria-controls="app-menu"
+            className={cn(
+              "flex h-16 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground",
+              !TAB_ITEMS[role].some((item) => isTabActive(item.href, pathname, role)) && "text-primary",
+            )}
+          >
+            <span className="relative flex h-7 w-12 items-center justify-center rounded-full">
+              <Menu className="size-5" />
+            </span>
+            More
+          </button>
+        </div>
+      </nav>
 
       {/* Sidebar: always visible on large screens */}
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col bg-sidebar px-4 py-6 text-sidebar-foreground lg:flex">
@@ -193,7 +261,8 @@ function Shell({ role, children }: { role: Role; children: React.ReactNode }) {
         </div>
       )}
 
-      <main data-app-main className="min-w-0 flex-1">
+      {/* pb-24: room for the tab bar on phones and tablets */}
+      <main data-app-main className="min-w-0 flex-1 pb-24 lg:pb-0">
         {children}
       </main>
     </div>
