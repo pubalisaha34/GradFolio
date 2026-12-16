@@ -7,7 +7,10 @@
  *   Applicants without a score yet come next, then ineligible ones (never ranked).
  * - Right: "why this score" for the selected applicant, plus the decisions:
  *   shortlist, reject, make an offer. The recruiter decides; scores only support.
- * - Tick 2 to 4 applicants to compare them side by side.
+ * - Filter by skills (applicants must have all the chosen ones) or search by name.
+ *   Filtering never changes a rank: ranks come from the whole eligible pool.
+ * - Tick 2 or 3 applicants to compare them side by side, with the reasons each matches.
+ * - Above the list, the job's hiring funnel.
  */
 
 import { useSearchParams } from "next/navigation";
@@ -33,7 +36,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { api, type ApplicationStatus } from "@/lib/api";
-import { jsonInit, type ApplicantDetail, type ApplicantList, type ApplicantRow, type RecruiterJob } from "@/lib/dashboard-api";
+import { jsonInit, type ApplicantDetail, type ApplicantList, type ApplicantRow, type RecruiterJob, type RecruiterOverview } from "@/lib/dashboard-api";
+import { HiringFunnel } from "@/components/recruiter/hiring-funnel";
 import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 
@@ -48,7 +52,9 @@ export default function ApplicantsPage() {
 
 function Applicants() {
   const params = useSearchParams();
-  const jobs = useApi<RecruiterJob[]>("/recruiter/jobs");
+  // The overview carries each job with its applicant counts (GET /recruiter/jobs is the job-posting list).
+  const overview = useApi<RecruiterOverview>("/recruiter/overview");
+  const jobs = { ...overview, data: overview.data?.jobs ?? null };
   const [chosenJob, setChosenJob] = useState<number | null>(null);
   // The job from the link (?job=3), else the one picked, else the first with applicants.
   const jobId =
@@ -71,8 +77,29 @@ function Applicants() {
   return <JobApplicants key={jobId} jobId={jobId} jobs={jobs.data} onPickJob={setChosenJob} />;
 }
 
+const MAX_COMPARE = 3;
+
 function JobApplicants({ jobId, jobs, onPickJob }: { jobId: number; jobs: RecruiterJob[]; onPickJob: (id: number) => void }) {
-  const list = useApi<ApplicantList>(`/recruiter/jobs/${jobId}/applicants`);
+  const [skillFilter, setSkillFilter] = useState<string[]>([]);
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  // Wait a moment after typing before asking the server again.
+  useEffect(() => {
+    const t = setTimeout(() => setQuery(search.trim()), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+  const params = new URLSearchParams();
+  skillFilter.forEach((s) => params.append("skill", s));
+  if (query) params.set("q", query);
+  const qs = params.toString();
+  const list = useApi<ApplicantList>(`/recruiter/jobs/${jobId}/applicants${qs ? `?${qs}` : ""}`);
+  // Keep the skill chips steady while a filtered list loads.
+  const [allSkills, setAllSkills] = useState<ApplicantList["skill_counts"]>([]);
+  const skillCounts = list.data?.skill_counts;
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- remember the last list of skills
+    if (skillCounts) setAllSkills(skillCounts);
+  }, [skillCounts]);
   const [selected, setSelected] = useState<number | null>(null);
   const [compareIds, setCompareIds] = useState<number[]>([]);
   const [showCompare, setShowCompare] = useState(false);
@@ -82,7 +109,7 @@ function JobApplicants({ jobId, jobs, onPickJob }: { jobId: number; jobs: Recrui
 
   function toggleCompare(id: number) {
     setShowCompare(false);
-    setCompareIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : ids.length >= 4 ? ids : [...ids, id]));
+    setCompareIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : ids.length >= MAX_COMPARE ? ids : [...ids, id]));
   }
 
   const subtitle = data
@@ -106,6 +133,15 @@ function JobApplicants({ jobId, jobs, onPickJob }: { jobId: number; jobs: Recrui
       />
       <div className="flex flex-col gap-6 p-8">
         <ErrorText>{list.error}</ErrorText>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Hiring funnel</CardTitle>
+            <CardDescription>How far this job&apos;s applicants have got, stage by stage.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <HiringFunnel jobId={jobId} />
+          </CardContent>
+        </Card>
         {data && (
           <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
             <Card>
@@ -121,7 +157,7 @@ function JobApplicants({ jobId, jobs, onPickJob }: { jobId: number; jobs: Recrui
                   size="sm"
                   disabled={compareIds.length < 2}
                   onClick={() => setShowCompare(true)}
-                  title="Tick 2 to 4 applicants to compare them"
+                  title="Tick 2 or 3 applicants to compare them"
                 >
                   Compare ({compareIds.length})
                 </Button>
@@ -131,6 +167,21 @@ function JobApplicants({ jobId, jobs, onPickJob }: { jobId: number; jobs: Recrui
                   <EmptyState title="No applications yet">Students who apply to this job will appear here.</EmptyState>
                 ) : (
                   <>
+                    <ApplicantFilter
+                      skills={allSkills}
+                      chosen={skillFilter}
+                      onToggle={(skill) =>
+                        setSkillFilter((cur) => (cur.includes(skill) ? cur.filter((x) => x !== skill) : [...cur, skill]))
+                      }
+                      onClear={() => {
+                        setSkillFilter([]);
+                        setSearch("");
+                      }}
+                      search={search}
+                      onSearch={setSearch}
+                      shown={data.shown}
+                      total={data.total}
+                    />
                     {data.scored === 0 && data.eligible > 0 && (
                       <div className="mb-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-warning">
                         Match scores appear here once the matching engine has scored these applicants. Until then,
@@ -144,6 +195,11 @@ function JobApplicants({ jobId, jobs, onPickJob }: { jobId: number; jobs: Recrui
                       onSelect={setSelected}
                       onToggleCompare={toggleCompare}
                     />
+                    {data.shown === 0 && (
+                      <p className="py-6 text-center text-sm text-muted-foreground">
+                        No applicant matches this filter.
+                      </p>
+                    )}
                   </>
                 )}
               </CardContent>
@@ -207,7 +263,9 @@ function ApplicantTable({
                 checked={compareIds.includes(row.application_id)}
                 onClick={(e) => e.stopPropagation()}
                 onChange={() => onToggleCompare(row.application_id)}
-                disabled={!row.is_eligible}
+                disabled={
+                  !row.is_eligible || (compareIds.length >= MAX_COMPARE && !compareIds.includes(row.application_id))
+                }
               />
             </Td>
             <Td className="text-base font-semibold">{row.rank ?? "–"}</Td>
@@ -314,6 +372,8 @@ function WhyPanel({ applicationId, onChanged }: { applicationId: number; onChang
           <p className="text-sm text-muted-foreground">No match score yet. It appears once the matching engine has run.</p>
         )}
 
+        {a.match_score !== null && <WhyList why={a.why} />}
+
         {a.score_parts.length > 0 && (
           <div className="flex flex-col gap-3">
             {a.score_parts.map((p) => (
@@ -349,6 +409,15 @@ function WhyPanel({ applicationId, onChanged }: { applicationId: number; onChang
             <p className="text-lg font-semibold">{num(a.ats_score)}</p>
           </div>
         </div>
+
+        {a.readiness && (
+          <div className="rounded-lg bg-muted/60 p-3 text-sm">
+            <p className="text-muted-foreground">{a.readiness.name} readiness (the job&apos;s domain)</p>
+            <p className="text-lg font-semibold">
+              {Math.round(a.readiness.score)} <span className="text-sm font-normal text-muted-foreground">· {a.readiness.level}</span>
+            </p>
+          </div>
+        )}
 
         {(a.projects.length > 0 || a.experiences.length > 0) && (
           <div className="text-sm">
@@ -468,7 +537,142 @@ function SkillGroup({ label, skills, tone }: { label: string; skills: string[]; 
   );
 }
 
-/** Side-by-side comparison of 2 to 4 applicants. */
+/** The skills filter chips and the name search above the applicant table. */
+function ApplicantFilter({
+  skills,
+  chosen,
+  onToggle,
+  onClear,
+  search,
+  onSearch,
+  shown,
+  total,
+}: {
+  skills: { skill: string; count: number }[];
+  chosen: string[];
+  onToggle: (skill: string) => void;
+  onClear: () => void;
+  search: string;
+  onSearch: (value: string) => void;
+  shown: number;
+  total: number;
+}) {
+  const [showAll, setShowAll] = useState(false);
+  const limit = 14;
+  // Chosen skills stay visible even when they are past the limit.
+  const visible = showAll ? skills : skills.filter((s, i) => i < limit || chosen.includes(s.skill));
+  const filtering = chosen.length > 0 || search.trim() !== "";
+  return (
+    <div className="mb-4 flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <Input
+          className="w-64"
+          placeholder="Search by name"
+          value={search}
+          onChange={(e) => onSearch(e.target.value)}
+          aria-label="Search applicants by name"
+        />
+        <span className="text-sm text-muted-foreground">
+          {filtering ? `Showing ${shown} of ${total}` : `${total} applicants`}
+          {chosen.length > 0 && ` with ${chosen.join(" + ")}`}
+        </span>
+        {filtering && (
+          <Button variant="ghost" size="sm" onClick={onClear}>
+            Clear filter
+          </Button>
+        )}
+      </div>
+      {skills.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by skill">
+          <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Skills</span>
+          {visible.map((s) => {
+            const on = chosen.includes(s.skill);
+            return (
+              <button
+                key={s.skill}
+                type="button"
+                aria-pressed={on}
+                onClick={() => onToggle(s.skill)}
+                className={cn(
+                  "rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors",
+                  on ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-muted",
+                )}
+              >
+                {s.skill} <span className={on ? "opacity-80" : "text-muted-foreground"}>{s.count}</span>
+              </button>
+            );
+          })}
+          {skills.length > limit && (
+            <button type="button" className="text-xs font-medium text-primary" onClick={() => setShowAll((v) => !v)}>
+              {showAll ? "Fewer" : `+${skills.length - limit} more`}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** "Why this candidate matches": the one-line summary, then strengths and concerns. */
+function WhyList({ why, compact = false }: { why: ApplicantDetail["why"]; compact?: boolean }) {
+  return (
+    <div className="flex flex-col gap-2 text-sm">
+      {!compact && <p className="font-medium">Why this candidate matches</p>}
+      <p className={compact ? "text-foreground" : "text-muted-foreground"}>{why.summary}</p>
+      {why.strengths.length > 0 && (
+        <ul className="flex flex-col gap-1">
+          {why.strengths.map((s) => (
+            <li key={s} className="flex gap-2">
+              <span aria-hidden className="font-bold text-success">+</span>
+              <span>
+                <span className="sr-only">Strength: </span>
+                {s}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {why.concerns.length > 0 && (
+        <ul className="flex flex-col gap-1">
+          {why.concerns.map((s) => (
+            <li key={s} className="flex gap-2">
+              <span aria-hidden className="font-bold text-destructive">−</span>
+              <span>
+                <span className="sr-only">Concern: </span>
+                {s}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+type Row = {
+  label: string;
+  render: (a: ApplicantDetail) => React.ReactNode;
+  /** A number to compare: the highest (or lowest, with lowerIsBetter) is marked "best". */
+  value?: (a: ApplicantDetail) => number | null;
+  lowerIsBetter?: boolean;
+};
+
+/** Which applicants hold the best value in a row (none when all are equal or missing). */
+function bestIds(data: ApplicantDetail[], row: Row): number[] {
+  if (!row.value) return [];
+  const values = data.map((a) => ({ id: a.application_id, v: row.value!(a) })).filter((x) => x.v !== null) as {
+    id: number;
+    v: number;
+  }[];
+  if (values.length < 2) return [];
+  const best = row.lowerIsBetter ? Math.min(...values.map((x) => x.v)) : Math.max(...values.map((x) => x.v));
+  const winners = values.filter((x) => x.v === best).map((x) => x.id);
+  return winners.length === values.length ? [] : winners;
+}
+
+const n = (v: string | number | null | undefined) => (v === null || v === undefined ? null : Number(v));
+
+/** Side-by-side comparison of 2 or 3 applicants. */
 function ComparePanel({ jobId, ids, onClose }: { jobId: number; ids: number[]; onClose: () => void }) {
   const query = ids.map((id) => `ids=${id}`).join("&");
   const { data, error, loading } = useApi<ApplicantDetail[]>(`/recruiter/jobs/${jobId}/compare?${query}`);
@@ -480,57 +684,165 @@ function ComparePanel({ jobId, ids, onClose }: { jobId: number; ids: number[]; o
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const rows: [string, (a: ApplicantDetail) => React.ReactNode][] = [
-    ["Department · batch", (a) => [a.department_code, a.graduation_year].filter(Boolean).join(" · ") || "–"],
-    ["Match score", (a) => <span className="text-lg font-bold">{num(a.match_score)}</span>],
-    ["Rank · percentile", (a) => (a.rank ? `${a.rank} · ${ordinal(a.percentile ?? 0)}` : "–")],
-    ["CGPA", (a) => num(a.cgpa)],
-    ["Active backlogs", (a) => a.active_backlogs],
-    ["Required skills met", (a) => (a.required_skills_total ? `${a.required_skills_matched} of ${a.required_skills_total}` : "–")],
-    ["Missing skills", (a) => a.missing_skills.join(", ") || "None"],
-    ["Resume quality", (a) => num(a.resume_quality_score)],
-    ["Projects", (a) => a.projects.length],
-    ["Experience", (a) => a.experiences.join("; ") || "–"],
-    ["Certifications", (a) => a.certifications.length],
-    ["Status", (a) => <ApplicationStatusBadge status={a.status} />],
+  // Score parts present for any of the applicants, in the engine's order.
+  const partLabels = data ? [...new Set(data.flatMap((a) => a.score_parts.map((p) => p.label)))] : [];
+
+  const sections: [string, Row[]][] = [
+    [
+      "Scores",
+      [
+        {
+          label: "Job Match Score",
+          render: (a) => <span className="text-lg font-bold">{num(a.match_score)}</span>,
+          value: (a) => n(a.match_score),
+        },
+        { label: "Rank · percentile", render: (a) => (a.rank ? `${a.rank} · ${ordinal(a.percentile ?? 0)}` : "–"), value: (a) => a.rank, lowerIsBetter: true },
+        ...partLabels.map<Row>((label) => ({
+          label,
+          render: (a) => {
+            const p = a.score_parts.find((x) => x.label === label);
+            return p ? (
+              <div className="flex items-center gap-2">
+                <span className="w-8 font-semibold">{Math.round(p.score)}</span>
+                <ScoreBar value={p.score} />
+              </div>
+            ) : (
+              "–"
+            );
+          },
+          value: (a) => a.score_parts.find((x) => x.label === label)?.score ?? null,
+        })),
+        // Resume quality is already one of the score parts above, so only the ATS-style score is added.
+        { label: "ATS-style score", render: (a) => num(a.ats_score), value: (a) => n(a.ats_score) },
+        {
+          label: "Readiness (job's domain)",
+          render: (a) =>
+            a.readiness ? (
+              <span>
+                <span className="font-semibold">{Math.round(a.readiness.score)}</span>{" "}
+                <span className="text-muted-foreground">
+                  {a.readiness.level} · {a.readiness.name}
+                </span>
+              </span>
+            ) : (
+              "–"
+            ),
+          value: (a) => a.readiness?.score ?? null,
+        },
+      ],
+    ],
+    [
+      "Academics",
+      [
+        { label: "CGPA", render: (a) => num(a.cgpa), value: (a) => n(a.cgpa) },
+        { label: "Active backlogs", render: (a) => a.active_backlogs, value: (a) => a.active_backlogs, lowerIsBetter: true },
+        { label: "Department · batch", render: (a) => [a.department_code, a.graduation_year].filter(Boolean).join(" · ") || "–" },
+      ],
+    ],
+    [
+      "Skills",
+      [
+        {
+          label: "Required skills met",
+          render: (a) => (a.required_skills_total ? `${a.required_skills_matched} of ${a.required_skills_total}` : "–"),
+          value: (a) => (a.required_skills_total ? a.required_skills_matched : null),
+        },
+        { label: "Matched", render: (a) => <Chips skills={a.matched_skills} tone="green" /> },
+        { label: "Partly matched", render: (a) => <Chips skills={a.partial_skills} tone="amber" /> },
+        { label: "Missing", render: (a) => <Chips skills={a.missing_skills} tone="red" empty="None" /> },
+      ],
+    ],
+    [
+      "Projects and experience",
+      [
+        {
+          label: "Relevant projects",
+          render: (a) => (a.relevant_projects.length ? a.relevant_projects.join(", ") : "None found"),
+          value: (a) => a.relevant_projects.length,
+        },
+        { label: "All projects", render: (a) => a.projects.length, value: (a) => a.projects.length },
+        { label: "Experience", render: (a) => a.experiences.join("; ") || "–" },
+        { label: "Certifications", render: (a) => a.certifications.join(", ") || "–" },
+      ],
+    ],
+    ["Decision", [{ label: "Status", render: (a) => <ApplicationStatusBadge status={a.status} /> }]],
   ];
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle className="text-lg">Compare applicants</CardTitle>
+      <CardHeader className="flex flex-row items-start justify-between">
+        <div>
+          <CardTitle className="text-lg">Compare applicants</CardTitle>
+          <CardDescription>The best value in each row is marked. Scores support your decision; they do not make it.</CardDescription>
+        </div>
         <Button variant="ghost" size="sm" onClick={onClose}>
           Close
         </Button>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-col gap-6">
         {loading && <p className="text-muted-foreground">Loading…</p>}
         <ErrorText>{error}</ErrorText>
         {data && (
-          <TableWrap>
-            <thead className="bg-muted/60">
-              <tr>
-                <Th />
-                {data.map((a) => (
-                  <Th key={a.application_id} className="text-sm text-foreground normal-case">
-                    {a.full_name}
-                  </Th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {rows.map(([label, render]) => (
-                <tr key={label}>
-                  <Td className="font-medium text-muted-foreground">{label}</Td>
+          <>
+            <div className={cn("grid gap-4", data.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-2")}>
+              {data.map((a) => (
+                <div key={a.application_id} className="rounded-lg border p-4">
+                  <p className="mb-2 font-semibold">{a.full_name}</p>
+                  <WhyList why={a.why} compact />
+                </div>
+              ))}
+            </div>
+            <TableWrap>
+              <thead className="bg-muted/60">
+                <tr>
+                  <Th className="w-48" />
                   {data.map((a) => (
-                    <Td key={a.application_id}>{render(a)}</Td>
+                    <Th key={a.application_id} className="text-sm text-foreground normal-case">
+                      {a.full_name}
+                    </Th>
                   ))}
                 </tr>
+              </thead>
+              {sections.map(([title, rows]) => (
+                <tbody key={title} className="divide-y border-t">
+                  <tr>
+                    <Td className="pt-4 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</Td>
+                  </tr>
+                  {rows.map((row) => {
+                    const best = bestIds(data, row);
+                    return (
+                      <tr key={row.label}>
+                        <Td className="font-medium text-muted-foreground">{row.label}</Td>
+                        {data.map((a) => (
+                          <Td key={a.application_id} className={cn(best.includes(a.application_id) && "bg-success-soft/60")}>
+                            <div className="flex items-center gap-2">
+                              {row.render(a)}
+                              {best.includes(a.application_id) && <Pill tone="green">Best</Pill>}
+                            </div>
+                          </Td>
+                        ))}
+                      </tr>
+                    );
+                  })}
+                </tbody>
               ))}
-            </tbody>
-          </TableWrap>
+            </TableWrap>
+          </>
         )}
       </CardContent>
     </Card>
+  );
+}
+
+function Chips({ skills, tone, empty = "–" }: { skills: string[]; tone: "green" | "amber" | "red"; empty?: string }) {
+  if (!skills.length) return <span className="text-muted-foreground">{empty}</span>;
+  return (
+    <div className="flex flex-wrap gap-1">
+      {skills.map((s) => (
+        <Pill key={s} tone={tone}>
+          {s}
+        </Pill>
+      ))}
+    </div>
   );
 }

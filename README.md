@@ -49,7 +49,7 @@ parsing and indicative scoring.
 | Recruiter jobs | `/recruiter/jobs`: post, edit, open/close and delete jobs with required and preferred skills, eligibility rules (minimum CGPA, departments, graduation year, backlogs), experience wanted and valued certifications. Skills can be suggested from the description |
 | Job matching | Eligibility gate first, then an explainable Job Match Score per student and job: skills through the skill taxonomy (matched, related, missing), semantic similarity with Sentence Transformers all-MiniLM-L6-v2, and configurable weights. See [Job matching module](#job-matching-module) |
 | Student jobs | `/student/jobs`: open jobs with eligibility shown separately from the match score, the full explanation, and Apply. `/student/applications`: status and withdraw |
-| Recruiter | Company profile; ranked applicants per job with rank, percentile and a "why this score" panel (mockup 3); compare 2 to 4 applicants; shortlist or reject; interview rounds with results; selections and offers. See [Recruiter and placement cell](#recruiter-and-placement-cell) |
+| Recruiter | Company profile; ranked applicants per job with rank, percentile and a "why this score" panel (mockup 3); compare 2 or 3 applicants side by side with a "why this candidate matches" explanation; skills filter and name search; a hiring funnel per job; shortlist or reject; interview rounds with results; selections and offers. See [Recruiter and placement cell](#recruiter-and-placement-cell) |
 | Placement cell | Season dashboard (mockup 4); student records with verification; companies and recruiter logins; placement drives with eligibility rules and attached jobs; monitoring of every application and offer; department-wise reports with CSV download; an analytics page (placement rate, readiness by domain, skills in demand vs. student skills, drive funnels, students at risk with a one-click nudge, CSV and PDF export) |
 | Admin | Create accounts of any role, disable or re-enable them; add, rename and delete departments |
 | Notifications | In-app notifications for every role: a bell with the unread count in the sidebar and a Notifications page (mark read or unread, mark all as read, delete). See [Notifications](#notifications) |
@@ -205,9 +205,10 @@ All routes are under `/api`. The full, interactive list is at http://localhost:8
 | `GET /students` | placement cell, admin | All students |
 | `GET`, `PUT /recruiter/company` | recruiter | The recruiter's company profile |
 | `GET /recruiter/overview`, `/recruiter/jobs` | recruiter | Headline numbers; the company's jobs with applicant counts |
-| `GET /recruiter/jobs/{id}/applicants` | recruiter | Applicants ranked by match score, with rank, percentile and eligibility |
+| `GET /recruiter/jobs/{id}/applicants?skill=Python&skill=SQL&q=asha` | recruiter | Applicants ranked by match score, with rank, percentile and eligibility; optional skills filter and name search |
 | `GET /recruiter/applications/{id}` | recruiter | One applicant with the reasons behind the score |
-| `GET /recruiter/jobs/{id}/compare?ids=1&ids=2` | recruiter | 2 to 4 applicants side by side |
+| `GET /recruiter/jobs/{id}/compare?ids=1&ids=2` | recruiter | 2 or 3 applicants side by side, each with readiness and "why this candidate matches" |
+| `GET /recruiter/jobs/{id}/funnel` | recruiter | Hiring funnel: applicants per stage and the conversion between stages |
 | `PUT /recruiter/applications/{id}/status` | recruiter | Shortlist, reject, select (the student is notified) |
 | `GET /recruiter/rounds`, `POST /recruiter/jobs/{id}/rounds` | recruiter | Interview rounds; add a round |
 | `PUT /recruiter/rounds/{id}/candidates` | recruiter | Add a shortlisted applicant to a round, or record their result |
@@ -357,6 +358,26 @@ listed with their reasons and are never ranked. The score shown is the applicati
 snapshot (`applications.match_id`, see [Job matching module](#job-matching-module)), or the newest
 result if there is none; an applicant without a result is shown as "not scored yet". The panel also
 shows the partly matched skills and each part of the score from the stored explanation.
+
+**Comparing candidates** (`app/services/recruiter_insights.py`). Tick 2 or 3 applicants and press
+Compare. The table puts the match score and each of its parts, the ATS-style score, readiness, CGPA,
+backlogs, matched, partly matched and missing skills, relevant projects and experience side by side,
+and marks the best value in each row. Above it, each candidate gets a *why this candidate matches*
+summary with strengths and concerns. Every sentence comes from a number already stored (the match
+explanation, the required skills covered, the relevant projects the engine found, the CGPA margin over
+the job's minimum), so nothing is re-scored. *Readiness* is the candidate's current Domain Readiness
+score for the job's domain; jobs do not name a domain, so it is the domain whose competency skills
+overlap most with the job's skills.
+
+**Skills filter.** The chips above the applicant list show every skill the applicants list, most
+common first. Choosing several shows only applicants who have all of them (names go through the
+skill taxonomy, so `reactjs` finds React). The name search narrows the list too. Filtering never
+changes a rank: ranks always come from the whole eligible pool.
+
+**Hiring funnel.** For each job: Applied, Eligible, Shortlisted, Interviewed, Selected and Offer
+accepted. Each stage counts everyone who reached at least that far, so a candidate rejected after an
+interview round still counts as interviewed. Withdrawn applications are left out and counted
+separately.
 
 **Eligibility.** A job's own rules (minimum CGPA, backlogs, departments, batch) are checked by
 `app/services/eligibility.py`. If the job belongs to a placement drive, the drive's rules

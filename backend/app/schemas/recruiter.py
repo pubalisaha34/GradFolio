@@ -73,6 +73,7 @@ class ApplicantRow(BaseModel):
     required_skills_matched: int
     required_skills_total: int
     has_offer: bool
+    skills: list[str] = []  # skills on the student's profile, for the skills filter
 
 
 class ApplicantList(BaseModel):
@@ -84,7 +85,47 @@ class ApplicantList(BaseModel):
     eligible: int
     ineligible: int
     scored: int  # eligible applicants that have a match score
+    # Applicants after the skills filter and name search; ranks are always from the whole pool.
+    shown: int
+    skill_counts: list["SkillCount"]  # every skill among the applicants, most common first
     applicants: list[ApplicantRow]  # ranked first, then unscored, then ineligible
+
+
+class SkillCount(BaseModel):
+    skill: str
+    count: int
+
+
+class Readiness(BaseModel):
+    """The applicant's readiness for the domain the job belongs to (inferred from its skills)."""
+
+    slug: str
+    name: str
+    score: float
+    level: str
+
+
+class WhyMatches(BaseModel):
+    """Plain-language reasons behind the match score."""
+
+    summary: str
+    strengths: list[str]
+    concerns: list[str]
+
+
+class FunnelStage(BaseModel):
+    key: str
+    label: str
+    count: int  # applicants who reached at least this stage
+    conversion: int | None  # percent of the previous stage; None for the first
+
+
+class HiringFunnel(BaseModel):
+    job_id: int
+    job_title: str
+    stages: list[FunnelStage]
+    withdrawn: int
+    rejected: int
 
 
 class ApplicantDetail(ApplicantRow):
@@ -92,12 +133,14 @@ class ApplicantDetail(ApplicantRow):
 
     email: str
     active_backlogs: int
-    skills: list[str]
     partial_skills: list[str]
     score_parts: list["ScorePart"]  # e.g. Skills 88, Projects 81 (from the matching engine's explanation)
     resume_quality_score: Decimal | None
     ats_score: Decimal | None
     projects: list[str]
+    relevant_projects: list[str]  # projects the matching engine found relevant to this job
+    readiness: Readiness | None
+    why: WhyMatches
     experiences: list[str]
     certifications: list[str]
     rounds: list["RoundResultOut"]
@@ -179,3 +222,4 @@ class OfferOut(BaseModel):
 
 # ApplicantDetail refers to RoundResultOut, which is defined further down.
 ApplicantDetail.model_rebuild()
+ApplicantList.model_rebuild()
