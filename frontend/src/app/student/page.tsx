@@ -99,11 +99,11 @@ export default function StudentDashboardPage() {
               ) : (
                 <ul className="divide-y border-t">
                   {data.open_jobs.map((job) => (
-                    <li key={job.job_id} className="flex items-center gap-4 py-4">
+                    <li key={job.job_id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
                       <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-secondary text-lg font-semibold text-primary">
                         {job.company_name[0]}
                       </div>
-                      <Link href={`/student/jobs?job=${job.job_id}`} className="min-w-0 flex-1 hover:underline">
+                      <Link href={`/student/jobs?job=${job.job_id}`} className="min-w-40 flex-1 hover:underline">
                         <p className="truncate font-semibold">{job.title}</p>
                         <p className="truncate text-sm text-muted-foreground">{job.company_name}</p>
                       </Link>

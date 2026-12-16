@@ -89,3 +89,26 @@
     @apply bg-background text-foreground;
   }
 }
+
+/*
+ * Phones: the pages use p-8 / px-8 around their content, which is too much
+ * on a 360-430px screen, so it is reduced to 1rem inside the logged-in frame.
+ * Grid and flex children may also shrink below their content width, so a wide
+ * table or a long word scrolls or wraps inside its card instead of pushing the
+ * whole page sideways (below 1024px, where the sidebar becomes a menu).
+ * Desktop sizes are unchanged.
+ */
+@media (max-width: 639.98px) {
+  [data-app-main] .p-8 {
+    padding: 1rem;
+  }
+  [data-app-main] .px-8 {
+    padding-inline: 1rem;
+  }
+}
+@media (max-width: 1023.98px) {
+  [data-app-main] .grid > *,
+  [data-app-main] .flex-col > * {
+    min-width: 0;
+  }
+}

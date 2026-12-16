@@ -171,8 +171,8 @@ function JobRounds({ jobId, rounds, onChanged }: { jobId: number; rounds: RoundO
               ) : (
                 <ul className="mt-3 divide-y">
                   {round.candidates.map((c) => (
-                    <li key={c.application_id} className="flex items-center gap-3 py-2 text-sm">
-                      <span className="flex-1 font-medium">
+                    <li key={c.application_id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
+                      <span className="min-w-32 flex-1 font-medium">
                         {c.full_name} <span className="text-muted-foreground">{c.department_code}</span>
                       </span>
                       <RoundResultBadge result={c.result} />

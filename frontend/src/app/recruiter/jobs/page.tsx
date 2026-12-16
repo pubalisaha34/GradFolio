@@ -78,7 +78,7 @@ export default function RecruiterJobsPage() {
         {jobs.data?.map((job) => (
           <Card key={job.job_id} className="py-4">
             <CardContent className="flex flex-wrap items-center gap-4">
-              <div className="min-w-0 flex-1">
+              <div className="min-w-56 flex-1">
                 <p className="font-semibold">{job.title}</p>
                 <p className="text-sm text-muted-foreground">
                   {[job.location, formatCtc(job.ctc_lpa), job.min_cgpa && `CGPA ≥ ${Number(job.min_cgpa)}`]

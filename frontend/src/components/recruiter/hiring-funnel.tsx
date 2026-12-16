@@ -71,25 +71,28 @@ export function HiringFunnel({ jobId }: { jobId: number }) {
         Each stage counts everyone who reached at least that far. {data.rejected} not selected so far
         {data.withdrawn ? `; ${data.withdrawn} withdrew and are left out` : ""}.
       </p>
-      <table className="sr-only">
-        <caption>Hiring funnel for {data.job_title}</caption>
-        <thead>
-          <tr>
-            <th>Stage</th>
-            <th>Applicants</th>
-            <th>Percent of previous stage</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.stages.map((s) => (
-            <tr key={s.key}>
-              <td>{s.label}</td>
-              <td>{s.count}</td>
-              <td>{s.conversion ?? "–"}</td>
+      {/* sr-only on the wrapper, not the table: a table ignores the 1px width and would widen the page on phones. */}
+      <div className="sr-only">
+        <table>
+          <caption>Hiring funnel for {data.job_title}</caption>
+          <thead>
+            <tr>
+              <th>Stage</th>
+              <th>Applicants</th>
+              <th>Percent of previous stage</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {data.stages.map((s) => (
+              <tr key={s.key}>
+                <td>{s.label}</td>
+                <td>{s.count}</td>
+                <td>{s.conversion ?? "–"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
