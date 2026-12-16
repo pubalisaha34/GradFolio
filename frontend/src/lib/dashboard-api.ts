@@ -277,3 +277,75 @@ export async function downloadFile(path: string, filename: string): Promise<void
 export function jsonInit(method: "POST" | "PUT" | "DELETE", body?: unknown): RequestInit {
   return { method, body: body === undefined ? undefined : JSON.stringify(body) };
 }
+
+// --- Placement analytics -------------------------------------------------------
+
+export interface AnalyticsSummary {
+  students: number;
+  placed: number;
+  placement_rate: number;
+  students_applied: number;
+  average_best_readiness: number | null;
+  at_risk: number;
+}
+
+export interface DomainReadinessRow {
+  slug: string;
+  name: string;
+  average_score: number;
+  strong_students: number;
+  best_fit_students: number;
+}
+
+export interface SkillGapRow {
+  skill: string;
+  jobs: number;
+  required_in: number;
+  jobs_percent: number;
+  students: number;
+  students_percent: number;
+  gap: number;
+}
+
+export interface DriveFunnel {
+  drive_id: number | null;
+  title: string;
+  company_name: string | null;
+  eligible: number;
+  applied: number;
+  shortlisted: number;
+  interviewed: number;
+  offered: number;
+}
+
+export interface AtRiskStudent {
+  student_id: number;
+  full_name: string;
+  email: string;
+  roll_number: string | null;
+  department_code: string | null;
+  graduation_year: number | null;
+  cgpa: number | null;
+  best_domain: string | null;
+  best_readiness: number;
+  applications: number;
+  reasons: string[];
+  last_nudged_at: string | null;
+}
+
+export interface PlacementAnalytics {
+  cohort: string;
+  generated_at: string;
+  low_readiness_threshold: number;
+  summary: AnalyticsSummary;
+  departments: DepartmentReportRow[];
+  readiness: DomainReadinessRow[];
+  skills: {
+    jobs_considered: number;
+    students_considered: number;
+    in_demand: SkillGapRow[];
+    common: SkillGapRow[];
+  };
+  funnels: DriveFunnel[];
+  at_risk: AtRiskStudent[];
+}
