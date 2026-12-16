@@ -9,6 +9,7 @@ import { Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { PageHeader } from "@/components/app-shell";
+import { MobileSection, MobileTabs } from "@/components/mobile-view";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,6 +21,8 @@ import { useApi } from "@/lib/use-api";
 export default function ProfilePage() {
   const profile = useApi<StudentProfile>("/students/me");
   const departments = useApi<Department[]>("/departments");
+  // Phones and tablets show one part of the profile at a time, picked from the tabs.
+  const [tab, setTab] = useState("details");
 
   if (profile.loading || departments.loading) return <p className="p-8 text-muted-foreground">Loading…</p>;
   if (!profile.data) return <p className="p-8 text-destructive">Could not load your profile: {profile.error}</p>;
@@ -28,59 +31,79 @@ export default function ProfilePage() {
     <>
       <PageHeader title="My profile" subtitle="Recruiters and the placement cell see these details. Keep them accurate." />
       <div className="flex max-w-4xl flex-col gap-6 p-8">
-        {/* `key` resets the form when fresh data arrives after saving. */}
-        <DetailsForm key={JSON.stringify(profile.data)} profile={profile.data} departments={departments.data ?? []} onSaved={profile.reload} />
-
-        <ItemSection
-          title="Projects"
-          description="Academic or personal projects, with the technologies used."
-          endpoint="/students/me/projects"
-          items={profile.data.projects.map((p) => ({
-            id: p.project_id,
-            primary: p.title,
-            secondary: [p.tech_stack, p.description].filter(Boolean).join(" · "),
-          }))}
-          fields={[
-            { name: "title", label: "Title", required: true },
-            { name: "tech_stack", label: "Technologies" },
-            { name: "description", label: "Short description" },
+        <MobileTabs
+          tabs={[
+            { key: "details", label: "Details and skills" },
+            { key: "projects", label: `Projects (${profile.data.projects.length})` },
+            { key: "experience", label: `Experience (${profile.data.experiences.length})` },
+            { key: "certifications", label: `Certifications (${profile.data.certifications.length})` },
           ]}
-          onChange={profile.reload}
+          active={tab}
+          onChange={setTab}
         />
+        <MobileSection id="details" active={tab}>
+          {/* `key` resets the form when fresh data arrives after saving. */}
+          <DetailsForm key={JSON.stringify(profile.data)} profile={profile.data} departments={departments.data ?? []} onSaved={profile.reload} />
+        </MobileSection>
 
-        <ItemSection
-          title="Internships and experience"
-          description="Leave the end date empty if it is ongoing."
-          endpoint="/students/me/experiences"
-          items={profile.data.experiences.map((e) => ({
-            id: e.experience_id,
-            primary: `${e.role_title}, ${e.organization}`,
-            secondary: e.start_date ? `${e.start_date} to ${e.end_date ?? "present"}` : "",
-          }))}
-          fields={[
-            { name: "organization", label: "Organisation", required: true },
-            { name: "role_title", label: "Role", required: true },
-            { name: "start_date", label: "Start date", type: "date" },
-            { name: "end_date", label: "End date", type: "date" },
-          ]}
-          onChange={profile.reload}
-        />
+        <MobileSection id="projects" active={tab}>
+          <ItemSection
+            title="Projects"
+            description="Academic or personal projects, with the technologies used."
+            endpoint="/students/me/projects"
+            items={profile.data.projects.map((p) => ({
+              id: p.project_id,
+              primary: p.title,
+              secondary: [p.tech_stack, p.description].filter(Boolean).join(" · "),
+            }))}
+            fields={[
+              { name: "title", label: "Title", required: true },
+              { name: "tech_stack", label: "Technologies" },
+              { name: "description", label: "Short description" },
+            ]}
+            onChange={profile.reload}
+          />
 
-        <ItemSection
-          title="Certifications"
-          endpoint="/students/me/certifications"
-          items={profile.data.certifications.map((c) => ({
-            id: c.certification_id,
-            primary: c.name,
-            secondary: [c.issuer, c.issue_date].filter(Boolean).join(" · "),
-          }))}
-          fields={[
-            { name: "name", label: "Name", required: true },
-            { name: "issuer", label: "Issued by" },
-            { name: "issue_date", label: "Issue date", type: "date" },
-          ]}
-          onChange={profile.reload}
-        />
+        </MobileSection>
+
+        <MobileSection id="experience" active={tab}>
+          <ItemSection
+            title="Internships and experience"
+            description="Leave the end date empty if it is ongoing."
+            endpoint="/students/me/experiences"
+            items={profile.data.experiences.map((e) => ({
+              id: e.experience_id,
+              primary: `${e.role_title}, ${e.organization}`,
+              secondary: e.start_date ? `${e.start_date} to ${e.end_date ?? "present"}` : "",
+            }))}
+            fields={[
+              { name: "organization", label: "Organisation", required: true },
+              { name: "role_title", label: "Role", required: true },
+              { name: "start_date", label: "Start date", type: "date" },
+              { name: "end_date", label: "End date", type: "date" },
+            ]}
+            onChange={profile.reload}
+          />
+
+        </MobileSection>
+
+        <MobileSection id="certifications" active={tab}>
+          <ItemSection
+            title="Certifications"
+            endpoint="/students/me/certifications"
+            items={profile.data.certifications.map((c) => ({
+              id: c.certification_id,
+              primary: c.name,
+              secondary: [c.issuer, c.issue_date].filter(Boolean).join(" · "),
+            }))}
+            fields={[
+              { name: "name", label: "Name", required: true },
+              { name: "issuer", label: "Issued by" },
+              { name: "issue_date", label: "Issue date", type: "date" },
+            ]}
+            onChange={profile.reload}
+          />
+        </MobileSection>
       </div>
     </>
   );

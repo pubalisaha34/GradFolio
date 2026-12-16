@@ -17,6 +17,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
 import { PageHeader } from "@/components/app-shell";
+import { BackToList } from "@/components/mobile-view";
 import { ScoreRing, scoreColor } from "@/components/score-ring";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ import { api } from "@/lib/api";
 import { SOURCE_LABEL, type CompetencyResult, type DomainReadiness, type DomainResult } from "@/lib/domain-readiness";
 import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
+import { revealDetail } from "@/lib/reveal";
 
 export default function ReadinessPage() {
   return (
@@ -52,6 +54,8 @@ function Readiness() {
   if (error || !data) return <p className="p-8 text-destructive">Could not load readiness: {error}</p>;
 
   const selected = data.domains.find((d) => d.slug === searchParams.get("domain")) ?? data.domains[0];
+  // Phones and tablets show the domain list and the chosen domain as two screens.
+  const detailOpen = searchParams.has("domain");
 
   async function saveSnapshot() {
     setSaving(true);
@@ -69,11 +73,13 @@ function Readiness() {
   return (
     <div className="flex flex-col gap-6 p-8">
       {/* The disclaimer required by the project report: evidence, not competence. */}
-      <p className="rounded-lg bg-secondary px-4 py-3 text-sm text-muted-foreground">{data.disclaimer}</p>
+      <p className={cn("rounded-lg bg-secondary px-4 py-3 text-sm text-muted-foreground", detailOpen && "max-lg:hidden")}>
+        {data.disclaimer}
+      </p>
 
       <div className="grid gap-6 xl:grid-cols-3">
         {/* --- Domain list --- */}
-        <Card className="self-start">
+        <Card className={cn("self-start", detailOpen && "max-lg:hidden")}>
           <CardHeader>
             <CardTitle className="text-lg">Career domains</CardTitle>
             <CardDescription>Choose a domain to see the details</CardDescription>
@@ -84,7 +90,10 @@ function Readiness() {
                 <li key={domain.slug}>
                   <button
                     type="button"
-                    onClick={() => router.replace(`/student/readiness?domain=${domain.slug}`, { scroll: false })}
+                    onClick={() => {
+                      router.replace(`/student/readiness?domain=${domain.slug}`, { scroll: false });
+                      revealDetail("domain-detail");
+                    }}
                     className={cn(
                       "w-full rounded-lg px-3 py-2 text-left transition-colors hover:bg-secondary",
                       domain.slug === selected.slug && "bg-secondary",
@@ -115,7 +124,8 @@ function Readiness() {
         </Card>
 
         {/* --- Selected domain --- */}
-        <div className="flex flex-col gap-6 xl:col-span-2">
+        <div id="domain-detail" className={cn("flex scroll-mt-20 flex-col gap-6 xl:col-span-2", !detailOpen && "max-lg:hidden")}>
+          <BackToList label="All domains" onClick={() => router.replace("/student/readiness", { scroll: false })} />
           <DomainDetail domain={selected} />
         </div>
       </div>

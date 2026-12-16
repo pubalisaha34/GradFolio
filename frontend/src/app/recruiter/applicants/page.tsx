@@ -40,6 +40,8 @@ import { jsonInit, type ApplicantDetail, type ApplicantList, type ApplicantRow, 
 import { HiringFunnel } from "@/components/recruiter/hiring-funnel";
 import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
+import { revealDetail } from "@/lib/reveal";
+import { BackToList, MobileTabs } from "@/components/mobile-view";
 
 export default function ApplicantsPage() {
   // useSearchParams needs a Suspense boundary when the page is pre-rendered.
@@ -103,9 +105,12 @@ function JobApplicants({ jobId, jobs, onPickJob }: { jobId: number; jobs: Recrui
   const [selected, setSelected] = useState<number | null>(null);
   const [compareIds, setCompareIds] = useState<number[]>([]);
   const [showCompare, setShowCompare] = useState(false);
+  // Phones and tablets show one screen at a time: the list, the funnel, one applicant or the comparison.
+  const [mobileView, setMobileView] = useState<"list" | "funnel" | "detail">("list");
 
   const data = list.data;
   const selectedId = selected ?? data?.applicants[0]?.application_id ?? null;
+  const screen = showCompare && compareIds.length >= 2 ? "compare" : mobileView;
 
   function toggleCompare(id: number) {
     setShowCompare(false);
@@ -132,8 +137,18 @@ function JobApplicants({ jobId, jobs, onPickJob }: { jobId: number; jobs: Recrui
         }
       />
       <div className="flex flex-col gap-6 p-8">
+        {(screen === "list" || screen === "funnel") && (
+          <MobileTabs
+            tabs={[
+              { key: "list", label: `Applicants${data ? ` (${data.total})` : ""}` },
+              { key: "funnel", label: "Hiring funnel" },
+            ]}
+            active={screen}
+            onChange={(key) => setMobileView(key as "list" | "funnel")}
+          />
+        )}
         <ErrorText>{list.error}</ErrorText>
-        <Card>
+        <Card className={cn(screen !== "funnel" && "max-lg:hidden")}>
           <CardHeader>
             <CardTitle className="text-lg">Hiring funnel</CardTitle>
             <CardDescription>How far this job&apos;s applicants have got, stage by stage.</CardDescription>
@@ -144,7 +159,7 @@ function JobApplicants({ jobId, jobs, onPickJob }: { jobId: number; jobs: Recrui
         </Card>
         {data && (
           <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
-            <Card>
+            <Card className={cn(screen !== "list" && "max-lg:hidden")}>
               <CardHeader className="flex flex-row items-start justify-between gap-4">
                 <div>
                   <CardTitle className="text-lg">Eligible applicants, ranked</CardTitle>
@@ -156,7 +171,10 @@ function JobApplicants({ jobId, jobs, onPickJob }: { jobId: number; jobs: Recrui
                   variant="outline"
                   size="sm"
                   disabled={compareIds.length < 2}
-                  onClick={() => setShowCompare(true)}
+                  onClick={() => {
+                    setShowCompare(true);
+                    revealDetail("compare-panel");
+                  }}
                   title="Tick 2 or 3 applicants to compare them"
                 >
                   Compare ({compareIds.length})
@@ -192,7 +210,11 @@ function JobApplicants({ jobId, jobs, onPickJob }: { jobId: number; jobs: Recrui
                       rows={data.applicants}
                       selectedId={selectedId}
                       compareIds={compareIds}
-                      onSelect={setSelected}
+                      onSelect={(id) => {
+                        setSelected(id);
+                        setMobileView("detail");
+                        revealDetail("applicant-detail");
+                      }}
                       onToggleCompare={toggleCompare}
                     />
                     {data.shown === 0 && (
@@ -205,12 +227,22 @@ function JobApplicants({ jobId, jobs, onPickJob }: { jobId: number; jobs: Recrui
               </CardContent>
             </Card>
 
-            {selectedId !== null && <WhyPanel key={selectedId} applicationId={selectedId} onChanged={list.reload} />}
+            {selectedId !== null && (
+              <div
+                id="applicant-detail"
+                className={cn("min-w-0 scroll-mt-20 max-lg:flex max-lg:flex-col max-lg:gap-3", screen !== "detail" && "max-lg:hidden")}
+              >
+                <BackToList label="All applicants" onClick={() => setMobileView("list")} />
+                <WhyPanel key={selectedId} applicationId={selectedId} onChanged={list.reload} />
+              </div>
+            )}
           </div>
         )}
 
         {showCompare && compareIds.length >= 2 && (
-          <ComparePanel jobId={jobId} ids={compareIds} onClose={() => setShowCompare(false)} />
+          <div id="compare-panel" className="scroll-mt-20">
+            <ComparePanel jobId={jobId} ids={compareIds} onClose={() => setShowCompare(false)} />
+          </div>
         )}
       </div>
     </>

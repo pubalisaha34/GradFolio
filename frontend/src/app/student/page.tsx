@@ -51,7 +51,7 @@ export default function StudentDashboardPage() {
 
       <div className="flex flex-col gap-6 p-8">
         {/* --- Top row: four score cards --- */}
-        <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-6 xl:grid-cols-4">
           {/* Indicative scores from GradFolio's own rules, not a commercial ATS. */}
           <StatCard
             title="Resume Quality"
@@ -75,9 +75,9 @@ export default function StudentDashboardPage() {
                 : "All sections filled in"
             }
           />
-          <Card className="gap-2 py-5">
+          <Card data-stat-tile className="gap-2 py-5">
             <CardHeader className="px-6">
-              <CardDescription className="text-base font-medium text-foreground">Active applications</CardDescription>
+              <CardDescription className="text-base font-medium text-foreground max-sm:text-sm">Active applications</CardDescription>
             </CardHeader>
             <CardContent className="px-6">
               <p className="text-4xl font-bold">{data.active_applications}</p>
@@ -181,17 +181,20 @@ function StatCard({
   href?: string;
 }) {
   const card = (
-    <Card className={cn("py-5", href && "h-full transition-shadow hover:shadow-md")}>
+    <Card data-stat-tile className={cn("py-5", href && "h-full transition-shadow hover:shadow-md")}>
       <CardContent className="flex items-center justify-between gap-4 px-6">
         <div className="min-w-0">
-          <p className="font-medium">{title}</p>
+          <p className="font-medium max-sm:text-sm">{title}</p>
           <p className="mt-1 text-4xl font-bold">
             {value === null ? "–" : Math.round(value)}
             <span className="text-base font-normal text-muted-foreground">/100</span>
           </p>
           <p className="mt-2 text-sm text-muted-foreground">{footnote}</p>
         </div>
-        <ScoreRing value={value} color={ringColor} size={72} />
+        {/* The ring repeats the number, so phones leave it out to fit two cards per row. */}
+        <div className="shrink-0 max-sm:hidden">
+          <ScoreRing value={value} color={ringColor} size={72} />
+        </div>
       </CardContent>
     </Card>
   );
