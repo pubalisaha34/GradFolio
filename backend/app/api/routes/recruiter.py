@@ -37,6 +37,7 @@ from app.schemas.recruiter import (
     ApplicantRow,
     CompanyProfile,
     CompanyProfileUpdate,
+    HiringFunnel,
     OfferIn,
     OfferOut,
     OfferUpdate,
@@ -58,6 +59,18 @@ from app.services.notifications import (
 )
 from app.services.placement import check_drive_eligibility, eligibility_summary
 from app.services.ranking import match_for, rank_scores, required_matched, score_parts, skill_names
+from app.services.recruiter_insights import (
+    WhyInput,
+    build_funnel,
+    funnel_stage,
+    job_domain,
+    matches_filter,
+    readiness_for,
+    relevant_projects,
+    skill_counts,
+    student_skill_names,
+    why_matches,
+)
 from app.services.resumes import latest_analysis
 
 router = APIRouter(prefix="/recruiter", tags=["recruiter"])
@@ -177,6 +190,7 @@ def build_applicant_rows(db: Session, job: Job) -> list[ApplicantRow]:
                 required_skills_matched=required_matched(match.matched_skills) if match else 0,
                 required_skills_total=required_total,
                 has_offer=a.offer is not None,
+                skills=student_skill_names(student),
             )
         )
 
@@ -331,11 +345,18 @@ def overview(recruiter: RecruiterProfile = Depends(get_current_recruiter), db: S
 
 @router.get("/jobs/{job_id}/applicants", response_model=ApplicantList)
 def list_applicants(
-    job_id: int, recruiter: RecruiterProfile = Depends(get_current_recruiter), db: Session = Depends(get_db)
+    job_id: int,
+    skill: list[str] = Query(default=[], description="Only applicants with all of these skills"),
+    q: str | None = Query(default=None, max_length=100, description="Part of the applicant's name"),
+    recruiter: RecruiterProfile = Depends(get_current_recruiter),
+    db: Session = Depends(get_db),
 ):
+    """The job's applicants, ranked. The skills filter and name search narrow the list
+    but never change a rank: ranks always come from the whole eligible pool."""
     job = _own_job(db, recruiter, job_id)
     rows = build_applicant_rows(db, job)
     eligible = sum(1 for r in rows if r.is_eligible)
+    shown = [r for r in rows if matches_filter(r.skills, r.full_name, skill, q)]
     return ApplicantList(
         job_id=job.job_id,
         job_title=job.title,
@@ -345,25 +366,76 @@ def list_applicants(
         eligible=eligible,
         ineligible=len(rows) - eligible,
         scored=sum(1 for r in rows if r.rank is not None),
-        applicants=rows,
+        shown=len(shown),
+        skill_counts=skill_counts([r.skills for r in rows]),
+        applicants=shown,
     )
 
 
-def _detail(db: Session, application: Application, row: ApplicantRow) -> ApplicantDetail:
+@router.get("/jobs/{job_id}/funnel", response_model=HiringFunnel)
+def hiring_funnel(
+    job_id: int, recruiter: RecruiterProfile = Depends(get_current_recruiter), db: Session = Depends(get_db)
+):
+    """How many applicants reached each hiring stage, and the conversion between stages.
+
+    Withdrawn applications are left out of the stages and counted on their own.
+    """
+    job = _own_job(db, recruiter, job_id)
+    applications = list(db.scalars(select(Application).where(Application.job_id == job.job_id)))
+    active = [a for a in applications if a.status != ApplicationStatus.WITHDRAWN]
+    reached = [funnel_stage(a, not ineligibility_reasons(a)) for a in active]
+    funnel = build_funnel(
+        reached,
+        withdrawn=len(applications) - len(active),
+        rejected=sum(1 for a in active if a.status == ApplicationStatus.REJECTED),
+    )
+    return HiringFunnel(job_id=job.job_id, job_title=job.title, **funnel)
+
+
+def _detail(
+    db: Session, application: Application, row: ApplicantRow, pool_size: int, domain: dict | None
+) -> ApplicantDetail:
     student = application.student
     match = match_for(db, application)
     analysis = latest_analysis(student)
+    parts = score_parts(match)
+    partial = skill_names(match.partial_skills) if match else []
+    projects = relevant_projects(match)
+    readiness = readiness_for(student, domain)
+    components = (getattr(match, "explanation", None) or {}).get("components", []) if match else []
+    why = why_matches(
+        WhyInput(
+            first_name=student.full_name.split(" ")[0],
+            is_eligible=row.is_eligible,
+            match_score=row.match_score,
+            rank=row.rank,
+            pool_size=pool_size,
+            percentile=row.percentile,
+            required_matched=row.required_skills_matched,
+            required_total=row.required_skills_total,
+            matched_skills=row.matched_skills,
+            partial_skills=partial,
+            missing_skills=row.missing_skills,
+            components=components,
+            projects=projects,
+            cgpa=student.cgpa,
+            min_cgpa=application.job.min_cgpa,
+            readiness=readiness,
+        )
+    )
     return ApplicantDetail(
         **row.model_dump(),
         email=student.email,
         active_backlogs=student.active_backlogs,
-        skills=[s.canonical_name for s in student.skills],
         # Related skills that count half, e.g. "Flask ≈ Django".
-        partial_skills=skill_names(match.partial_skills) if match else [],
-        score_parts=score_parts(match),
+        partial_skills=partial,
+        score_parts=parts,
         resume_quality_score=analysis.quality_score if analysis else None,
         ats_score=analysis.ats_score if analysis else None,
         projects=[p.title for p in student.projects],
+        relevant_projects=projects,
+        readiness=readiness,
+        why=why,
         experiences=[f"{e.role_title}, {e.organization}" for e in student.experiences],
         certifications=[c.name for c in student.certifications],
         rounds=_round_results(db, application.application_id),
@@ -376,27 +448,35 @@ def get_applicant(
 ):
     """One applicant with the reasons behind their score (the "why this score" panel)."""
     application = _own_application(db, recruiter, application_id)
-    rows = {r.application_id: r for r in build_applicant_rows(db, application.job)}
+    all_rows = build_applicant_rows(db, application.job)
+    rows = {r.application_id: r for r in all_rows}
     if application_id not in rows:  # withdrawn
         raise _not_found()
-    return _detail(db, application, rows[application_id])
+    pool = sum(1 for r in all_rows if r.rank is not None)
+    return _detail(db, application, rows[application_id], pool, job_domain(application.job))
 
 
 @router.get("/jobs/{job_id}/compare", response_model=list[ApplicantDetail])
 def compare_applicants(
     job_id: int,
-    ids: list[int] = Query(description="Application ids to compare, 2 to 4", min_length=2, max_length=4),
+    ids: list[int] = Query(description="Application ids to compare, 2 or 3", min_length=2, max_length=3),
     recruiter: RecruiterProfile = Depends(get_current_recruiter),
     db: Session = Depends(get_db),
 ):
-    """Side-by-side details of a few applicants to the same job."""
+    """Side-by-side details of two or three applicants to the same job."""
     job = _own_job(db, recruiter, job_id)
-    rows = {r.application_id: r for r in build_applicant_rows(db, job)}
+    all_rows = build_applicant_rows(db, job)
+    rows = {r.application_id: r for r in all_rows}
+    pool = sum(1 for r in all_rows if r.rank is not None)
+    domain = job_domain(job)
+    unique = list(dict.fromkeys(ids))  # keeps order, drops repeats
+    if len(unique) < 2:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Pick two or three applicants")
     result = []
-    for application_id in dict.fromkeys(ids):  # keeps order, drops repeats
+    for application_id in unique:
         if application_id not in rows:
             raise _not_found()
-        result.append(_detail(db, db.get(Application, application_id), rows[application_id]))
+        result.append(_detail(db, db.get(Application, application_id), rows[application_id], pool, domain))
     return result
 
 

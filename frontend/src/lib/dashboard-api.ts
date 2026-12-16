@@ -64,6 +64,8 @@ export interface ApplicantRow {
   required_skills_matched: number;
   required_skills_total: number;
   has_offer: boolean;
+  /** Skills on the student's profile (used by the skills filter). */
+  skills: string[];
 }
 
 export interface ApplicantList {
@@ -75,7 +77,42 @@ export interface ApplicantList {
   eligible: number;
   ineligible: number;
   scored: number;
+  /** Applicants left after the skills filter and name search. Ranks always come from the whole pool. */
+  shown: number;
+  skill_counts: { skill: string; count: number }[];
   applicants: ApplicantRow[];
+}
+
+/** Readiness for the domain the job belongs to (inferred from the job's skills). */
+export interface Readiness {
+  slug: string;
+  name: string;
+  score: number;
+  level: string;
+}
+
+/** Plain-language reasons behind a match score. */
+export interface WhyMatches {
+  summary: string;
+  strengths: string[];
+  concerns: string[];
+}
+
+export interface FunnelStage {
+  key: string;
+  label: string;
+  /** Applicants who reached at least this stage. */
+  count: number;
+  /** Percent of the previous stage; null for the first. */
+  conversion: number | null;
+}
+
+export interface HiringFunnel {
+  job_id: number;
+  job_title: string;
+  stages: FunnelStage[];
+  withdrawn: number;
+  rejected: number;
 }
 
 export interface RoundResultOut {
@@ -88,13 +125,16 @@ export interface RoundResultOut {
 export interface ApplicantDetail extends ApplicantRow {
   email: string;
   active_backlogs: number;
-  skills: string[];
   partial_skills: string[];
   /** The parts of the match score from the matching engine, e.g. Skills 80 (weight 30). */
   score_parts: { label: string; score: number; weight: number | null }[];
   resume_quality_score: string | null;
   ats_score: string | null;
   projects: string[];
+  /** Projects the matching engine found relevant to this job, best first. */
+  relevant_projects: string[];
+  readiness: Readiness | null;
+  why: WhyMatches;
   experiences: string[];
   certifications: string[];
   rounds: RoundResultOut[];
