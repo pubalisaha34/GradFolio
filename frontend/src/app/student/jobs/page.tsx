@@ -9,12 +9,14 @@
  * The selected job is kept in the address (?job=3) so it can be linked from the dashboard.
  */
 
-import { MapPin } from "lucide-react";
+import { MapPin, Route } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
 import { PageHeader } from "@/components/app-shell";
 import { MatchExplanation } from "@/components/jobs/match-explanation";
+import { FactorStrip } from "@/components/jobs/why-match";
 import { scoreColor } from "@/components/score-ring";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -91,6 +93,7 @@ function JobsBrowser() {
                 )}
                 {job.application && <Badge variant="secondary">You applied: {job.application.status}</Badge>}
               </div>
+              {job.is_eligible && <FactorStrip factors={job.factors} />}
             </button>
           </li>
         ))}
@@ -111,7 +114,7 @@ function JobPanel({ jobId, onApplied }: { jobId: number; onApplied: () => void }
 
   if (detail.loading && !detail.data) return <p className="text-muted-foreground">Loading…</p>;
   if (!detail.data) return <p className="text-destructive">Could not load this job: {detail.error}</p>;
-  const { job, match, application, can_apply, cannot_apply_reason } = detail.data;
+  const { job, match, application, can_apply, cannot_apply_reason, why_match } = detail.data;
 
   async function apply() {
     setApplying(true);
@@ -149,6 +152,12 @@ function JobPanel({ jobId, onApplied }: { jobId: number; onApplied: () => void }
           </Button>
           {cannot_apply_reason && <p className="text-sm text-muted-foreground">{cannot_apply_reason}</p>}
           {error && <p className="text-sm text-destructive">{error}</p>}
+          <Link
+            href={`/student/roadmap?job=${job.job_id}`}
+            className="ml-auto flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+          >
+            <Route className="size-4" /> Skill-gap roadmap for this job
+          </Link>
         </div>
 
         {/* 1. The hard gate, shown on its own */}
@@ -168,7 +177,7 @@ function JobPanel({ jobId, onApplied }: { jobId: number; onApplied: () => void }
         </section>
 
         {/* 2. The match score and why (only for eligible students) */}
-        {match.is_eligible && <MatchExplanation match={match} />}
+        {match.is_eligible && <MatchExplanation match={match} why={why_match} />}
 
         <section>
           <h3 className="mb-2 font-semibold">About the job</h3>

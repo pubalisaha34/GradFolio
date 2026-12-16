@@ -10,9 +10,12 @@ import { CheckCircle2, CircleAlert, CircleDashed, Lightbulb } from "lucide-react
 import { ScoreRing } from "@/components/score-ring";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { WhyThisJobMatches } from "@/components/jobs/why-match";
+import type { WhyMatch } from "@/lib/insights";
 import type { Match } from "@/lib/jobs";
 
-export function MatchExplanation({ match }: { match: Match }) {
+/** `why`, when given (the student view), replaces the plain score table with per-factor points. */
+export function MatchExplanation({ match, why }: { match: Match; why?: WhyMatch | null }) {
   if (!match.is_eligible) {
     return (
       <div className="rounded-lg bg-danger-soft p-4 text-sm text-destructive">
@@ -40,7 +43,9 @@ export function MatchExplanation({ match }: { match: Match }) {
         </div>
       </div>
 
-      {explanation && (
+      {why && <WhyThisJobMatches why={why} />}
+
+      {explanation && !why && (
         <section>
           <h3 className="mb-3 font-semibold">How the score is made</h3>
           <ul className="flex flex-col gap-3">
