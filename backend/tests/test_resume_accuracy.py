@@ -26,7 +26,7 @@ def _line(text: str, bold: bool = False, size: float = 10.0) -> Line:
 # --- Whole resumes ---------------------------------------------------------------
 
 
-@pytest.mark.parametrize("folder", [EVAL, EVAL / "holdout"])
+@pytest.mark.parametrize("folder", [EVAL, EVAL / "holdout", EVAL / "holdout2"])
 def test_field_accuracy_on_the_evaluation_sets(folder, capsys):
     summary = run(folder)
     capsys.readouterr()
