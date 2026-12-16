@@ -12,6 +12,7 @@
  * shows progress (a snapshot is also saved every time a resume is verified).
  */
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
@@ -159,7 +160,12 @@ function DomainDetail({ domain }: { domain: DomainResult }) {
       <Card>
         <CardHeader>
           <CardTitle className="text-lg">Suggested next steps</CardTitle>
-          <CardDescription>Where more documented evidence would raise this score most</CardDescription>
+          <CardDescription>
+            Where more documented evidence would raise this score most.{" "}
+            <Link href={`/student/roadmap?domain=${domain.slug}`} className="font-medium text-primary hover:underline">
+              See the full skill-gap roadmap
+            </Link>
+          </CardDescription>
         </CardHeader>
         <CardContent>
           {domain.next_steps.length === 0 ? (

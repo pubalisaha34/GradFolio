@@ -1,0 +1,314 @@
+{
+  "_about": "Curated suggestions for the skill-gap roadmap (app/insights/roadmap.py). 'skills' holds hand-written advice per canonical skill name (see app/resume/skills.py): what to learn and a small project that proves it. Skills not listed here use the advice for their category in 'categories', where {skill} is replaced by the skill's name. 'competencies' covers domain competencies that are about knowledge rather than a named skill, keyed by the competency key in app/domains/frameworks.json. Edit freely; no code change is needed. Restart the backend afterwards.",
+  "version": "2026-12-v1",
+  "skills": {
+    "Python": {
+      "topics": ["Core syntax, functions and modules", "Lists, dictionaries and comprehensions", "Virtual environments and pip", "Reading and writing files, JSON and CSV"],
+      "project": "A command-line tool that reads a CSV of your expenses and prints monthly summaries, with a README and a few tests."
+    },
+    "Java": {
+      "topics": ["Classes, interfaces and inheritance", "Collections (List, Map, Set)", "Exceptions and file I/O", "Building with Maven or Gradle"],
+      "project": "A library management console app with classes for books, members and loans, saved to a file."
+    },
+    "C++": {
+      "topics": ["Pointers and references", "Classes and the STL (vector, map, set)", "Memory management", "Compiling with g++ and make"],
+      "project": "Solve 20 data-structure problems in C++ and publish them in a GitHub repository with short notes."
+    },
+    "C": {
+      "topics": ["Pointers and arrays", "Structs and dynamic memory", "File handling", "Debugging with gdb"],
+      "project": "A small student-records program in C that stores entries in a binary file and supports search and delete."
+    },
+    "JavaScript": {
+      "topics": ["Variables, functions and arrow functions", "Arrays and objects", "DOM events", "Promises, async/await and fetch"],
+      "project": "A to-do web page in plain JavaScript that saves tasks in localStorage."
+    },
+    "TypeScript": {
+      "topics": ["Types and interfaces", "Generics", "Union types and narrowing", "Using TypeScript with React or Node.js"],
+      "project": "Convert one of your JavaScript projects to TypeScript with strict mode switched on."
+    },
+    "HTML": {
+      "topics": ["Semantic tags", "Forms and inputs", "Accessibility basics (labels, alt text)"],
+      "project": "A personal portfolio page in plain HTML and CSS, published on GitHub Pages."
+    },
+    "CSS": {
+      "topics": ["Box model", "Flexbox and Grid", "Responsive design with media queries"],
+      "project": "Make your portfolio page responsive so it reads well on a phone and a laptop."
+    },
+    "React": {
+      "topics": ["Components and props", "State and the useState / useEffect hooks", "Lists, keys and forms", "Fetching data from an API"],
+      "project": "A movie or book search app in React that calls a free public API and shows results with filters."
+    },
+    "Next.js": {
+      "topics": ["File-based routing", "Server and client components", "Data fetching", "Deploying on a free host"],
+      "project": "A small blog or notes site in Next.js, deployed on a free hosting plan."
+    },
+    "Angular": {
+      "topics": ["Components and modules", "Services and dependency injection", "Routing", "HTTP client and forms"],
+      "project": "An expense tracker in Angular with routing and a form that validates input."
+    },
+    "Node.js": {
+      "topics": ["Modules and npm", "The event loop and async code", "Building an HTTP API", "Environment variables"],
+      "project": "A REST API in Node.js and Express for a simple notes app, with input validation."
+    },
+    "Express.js": {
+      "topics": ["Routes and middleware", "Request validation", "Error handling", "Connecting to a database"],
+      "project": "A URL shortener API in Express that stores links in a database."
+    },
+    "Django": {
+      "topics": ["Models and migrations", "Views, URLs and templates", "The admin site", "Django REST Framework basics"],
+      "project": "A small event-registration site in Django with login and an admin page."
+    },
+    "Flask": {
+      "topics": ["Routes and templates", "Blueprints", "SQLAlchemy models", "Building a JSON API"],
+      "project": "A Flask API for a book catalogue with create, read, update and delete endpoints."
+    },
+    "FastAPI": {
+      "topics": ["Path operations and Pydantic models", "Dependency injection", "Automatic API docs", "Async endpoints"],
+      "project": "A FastAPI service for a quiz app with typed request and response models and tests."
+    },
+    "Spring Boot": {
+      "topics": ["Controllers and REST endpoints", "Spring Data JPA", "Validation", "Application properties and profiles"],
+      "project": "A Spring Boot REST API for a hostel-room booking system backed by MySQL or PostgreSQL."
+    },
+    "REST APIs": {
+      "topics": ["HTTP methods and status codes", "Resource naming", "Pagination and filtering", "Testing APIs with Postman"],
+      "project": "Design and build a small REST API, and document every endpoint in the README."
+    },
+    "SQL": {
+      "topics": ["SELECT, WHERE, ORDER BY", "JOINs", "GROUP BY and aggregates", "Indexes and normalisation"],
+      "project": "Model a college timetable in SQL and write ten queries that answer real questions about it."
+    },
+    "MySQL": {
+      "topics": ["Creating tables and keys", "JOINs and aggregates", "Indexes", "Connecting from an application"],
+      "project": "Store the data of one of your projects in MySQL and include the schema diagram in the README."
+    },
+    "PostgreSQL": {
+      "topics": ["Tables, keys and constraints", "JOINs and aggregates", "Indexes and EXPLAIN", "JSON columns"],
+      "project": "Move one of your projects to PostgreSQL and explain the schema design in the README."
+    },
+    "MongoDB": {
+      "topics": ["Documents and collections", "Queries and indexes", "Aggregation pipeline", "Schema design for documents"],
+      "project": "A recipe app that stores recipes and ratings in MongoDB and searches by ingredient."
+    },
+    "Data Structures and Algorithms": {
+      "topics": ["Arrays, strings and hashing", "Stacks, queues and linked lists", "Trees and graphs", "Sorting, searching and dynamic programming"],
+      "project": "Solve problems regularly on a practice site and link your profile, or build a visualiser for one algorithm."
+    },
+    "Object-Oriented Programming": {
+      "topics": ["Classes and objects", "Encapsulation, inheritance and polymorphism", "Interfaces and abstraction", "Common design patterns"],
+      "project": "A parking-lot or library system modelled with clear classes and a short design note."
+    },
+    "Git": {
+      "topics": ["Commits and branches", "Merging and resolving conflicts", "Pull requests", "Writing good commit messages"],
+      "project": "Put all your projects on GitHub with clean history, branches and a README each."
+    },
+    "GitHub": {
+      "topics": ["Repositories and READMEs", "Pull requests and reviews", "Issues", "GitHub Actions basics"],
+      "project": "Publish your best project on GitHub with a README, screenshots and an automated test run."
+    },
+    "Docker": {
+      "topics": ["Images and containers", "Writing a Dockerfile", "docker compose for multi-service apps", "Volumes and environment variables"],
+      "project": "Containerise one of your web projects so it starts with a single docker compose up."
+    },
+    "Kubernetes": {
+      "topics": ["Pods, deployments and services", "ConfigMaps and secrets", "kubectl basics", "Running a local cluster (kind or minikube)"],
+      "project": "Deploy a containerised app to a local Kubernetes cluster and write down the steps."
+    },
+    "Linux": {
+      "topics": ["Files, permissions and users", "Processes and services", "Package managers", "Shell basics and pipes"],
+      "project": "Set up a small Linux server in a virtual machine and host a static site on it."
+    },
+    "Bash": {
+      "topics": ["Variables and loops", "Pipes and redirection", "grep, sed and awk", "Writing safe scripts"],
+      "project": "A Bash script that backs up a folder, keeps the last five copies and logs what it did."
+    },
+    "AWS": {
+      "topics": ["IAM users and roles", "EC2 and S3", "Free-tier limits and billing alerts", "Deploying a small app"],
+      "project": "Host a static site on S3 or a small API on the AWS free tier, with a billing alert set up."
+    },
+    "Microsoft Azure": {
+      "topics": ["Resource groups", "App Service and storage accounts", "Azure for Students credits", "Identity and access"],
+      "project": "Deploy a small web app to Azure App Service using the student credits."
+    },
+    "Google Cloud": {
+      "topics": ["Projects and IAM", "Cloud Run and Cloud Storage", "Free-tier limits", "Deploying a container"],
+      "project": "Deploy a containerised API to Cloud Run within the free tier."
+    },
+    "CI/CD": {
+      "topics": ["What continuous integration means", "Running tests on every push", "Build and deploy steps", "Secrets in pipelines"],
+      "project": "Add a GitHub Actions workflow to one of your projects that runs its tests on every push."
+    },
+    "GitHub Actions": {
+      "topics": ["Workflow files and triggers", "Jobs and steps", "Caching dependencies", "Deploying from a workflow"],
+      "project": "A workflow that tests and builds your project on every pull request."
+    },
+    "Machine Learning": {
+      "topics": ["Supervised vs unsupervised learning", "Train / test split", "Regression and classification", "Evaluation metrics"],
+      "project": "Predict house prices or student results from a public dataset and explain the model's errors."
+    },
+    "Deep Learning": {
+      "topics": ["Neural networks and backpropagation", "CNNs for images", "Overfitting and regularisation", "Training on a free GPU notebook"],
+      "project": "An image classifier for a small public dataset, trained in a free notebook, with a confusion matrix."
+    },
+    "Scikit-learn": {
+      "topics": ["Pipelines and preprocessing", "Common models", "Cross-validation", "Hyperparameter search"],
+      "project": "A scikit-learn pipeline that predicts loan approval from a public dataset with cross-validation."
+    },
+    "TensorFlow": {
+      "topics": ["Tensors and Keras layers", "Training loops and callbacks", "Saving models", "TensorFlow Lite basics"],
+      "project": "A digit or fashion-item classifier in TensorFlow with a training curve in the README."
+    },
+    "PyTorch": {
+      "topics": ["Tensors and autograd", "Datasets and DataLoaders", "Writing a training loop", "Saving and loading models"],
+      "project": "Train a small image or text classifier in PyTorch and report accuracy on a held-out set."
+    },
+    "Natural Language Processing": {
+      "topics": ["Tokenisation and text cleaning", "TF-IDF and word embeddings", "Text classification", "Using pretrained models"],
+      "project": "A sentiment classifier for product reviews with a short error analysis."
+    },
+    "Computer Vision": {
+      "topics": ["Images as arrays", "Filters and edge detection", "CNN-based classification", "Object detection basics"],
+      "project": "A face-mask or helmet detector using OpenCV and a pretrained model."
+    },
+    "Pandas": {
+      "topics": ["DataFrames and Series", "Cleaning missing values", "groupby and merges", "Reading CSV and Excel files"],
+      "project": "Clean and analyse a public dataset (for example IPL or weather data) and share the notebook."
+    },
+    "NumPy": {
+      "topics": ["Arrays and shapes", "Broadcasting", "Vectorised maths", "Random numbers"],
+      "project": "Implement linear regression from scratch with NumPy and compare it with scikit-learn."
+    },
+    "Matplotlib": {
+      "topics": ["Line, bar and scatter plots", "Subplots", "Labels and styles", "Saving figures"],
+      "project": "A notebook of five clear charts that tell a story about one public dataset."
+    },
+    "Data Analysis": {
+      "topics": ["Asking a clear question", "Cleaning and exploring data", "Summary statistics", "Presenting findings"],
+      "project": "An exploratory analysis of a public dataset with three findings written up in plain words."
+    },
+    "Statistics": {
+      "topics": ["Descriptive statistics", "Probability distributions", "Hypothesis testing", "Correlation and regression"],
+      "project": "Test a simple hypothesis on a public dataset and explain the result and its limits."
+    },
+    "Excel": {
+      "topics": ["Formulas and lookups (XLOOKUP / VLOOKUP)", "Pivot tables", "Charts", "Data cleaning"],
+      "project": "A sales dashboard in Excel with pivot tables and charts from a sample dataset."
+    },
+    "Power BI": {
+      "topics": ["Loading and shaping data", "Data model and relationships", "DAX measures", "Building a report page"],
+      "project": "A Power BI dashboard for a sample retail dataset with three KPIs and filters."
+    },
+    "Tableau": {
+      "topics": ["Connecting data", "Worksheets and dashboards", "Calculated fields", "Publishing to Tableau Public"],
+      "project": "A Tableau Public dashboard on a public dataset, linked from your resume."
+    },
+    "Computer Networks": {
+      "topics": ["OSI and TCP/IP layers", "IP addressing and subnetting", "DNS, HTTP and TLS", "Routing basics"],
+      "project": "Capture and explain the traffic of loading a web page with Wireshark."
+    },
+    "Cybersecurity": {
+      "topics": ["The CIA triad", "Common attacks (phishing, injection, XSS)", "OWASP Top 10", "Hardening a system"],
+      "project": "Find and fix the OWASP Top 10 issues in a deliberately vulnerable practice app, and write it up."
+    },
+    "Arduino": {
+      "topics": ["Digital and analog I/O", "Reading sensors", "Serial communication", "Timers and interrupts"],
+      "project": "A temperature and humidity monitor on Arduino that shows readings on an LCD."
+    },
+    "Raspberry Pi": {
+      "topics": ["Setting up Raspberry Pi OS", "GPIO with Python", "Running services", "Connecting sensors and cameras"],
+      "project": "A Raspberry Pi that logs sensor data and serves it on a small web page."
+    },
+    "Embedded C": {
+      "topics": ["Registers and bit manipulation", "Interrupts", "Timers and PWM", "UART, SPI and I2C"],
+      "project": "Drive an LED and a sensor on a microcontroller in Embedded C without the Arduino library."
+    }
+  },
+  "categories": {
+    "language": {
+      "topics": ["Syntax and core data types in {skill}", "Functions, modules and error handling", "The standard library", "Writing and running tests"],
+      "project": "A small but complete project written in {skill}, with a README that explains what it does."
+    },
+    "web": {
+      "topics": ["The basics of {skill}", "Best practices and accessibility", "Using it in a real page"],
+      "project": "A small web page that shows off what you can do with {skill}."
+    },
+    "framework": {
+      "topics": ["The official {skill} getting-started guide", "Project structure and conventions", "Connecting to data or an API", "Testing and deploying"],
+      "project": "Rebuild one of your existing projects (or a small CRUD app) with {skill}."
+    },
+    "data": {
+      "topics": ["Core concepts of {skill}", "Working through a public dataset", "Evaluating and presenting the results"],
+      "project": "A notebook that applies {skill} to a public dataset, with your findings written up."
+    },
+    "database": {
+      "topics": ["Data modelling in {skill}", "Queries and indexes", "Connecting from an application"],
+      "project": "Store the data of one of your projects in {skill} and describe the schema in the README."
+    },
+    "tool": {
+      "topics": ["Installing and setting up {skill}", "The everyday workflow", "Using it inside a real project"],
+      "project": "Use {skill} in one of your existing projects and mention it in the project's tech stack."
+    },
+    "cloud": {
+      "topics": ["Core services of {skill}", "Free-tier limits and billing alerts", "Deploying a small app"],
+      "project": "Deploy one of your projects on {skill} within the free tier and describe the setup."
+    },
+    "concept": {
+      "topics": ["The fundamentals of {skill}", "Common interview questions on {skill}", "Applying it in code"],
+      "project": "A small project or write-up that shows {skill} in practice."
+    },
+    "design": {
+      "topics": ["Basics of {skill}", "Design principles", "Building a small portfolio piece"],
+      "project": "Design two or three screens in {skill} for one of your projects."
+    },
+    "engineering": {
+      "topics": ["Fundamentals of {skill}", "Standard tools and workflow", "A worked lab or simulation"],
+      "project": "A small lab or simulation project that uses {skill}, with results and photos or plots."
+    },
+    "business": {
+      "topics": ["Key ideas in {skill}", "A worked case study", "Common tools used for it"],
+      "project": "A short case study that applies {skill} to a real or public company."
+    },
+    "soft": {
+      "topics": ["What good {skill} looks like at work", "Practising it in team projects", "Describing it with a concrete example"],
+      "project": "Write a resume bullet that shows {skill} through a real situation and its outcome."
+    },
+    "default": {
+      "topics": ["The fundamentals of {skill}", "A beginner-friendly course or the official documentation", "Using it in a small project"],
+      "project": "A small project that uses {skill}, listed in your profile with {skill} in its tech stack."
+    }
+  },
+  "competencies": {
+    "statistics": {
+      "topics": ["Descriptive statistics", "Probability", "Hypothesis testing", "Linear regression"],
+      "project": "Run and explain a hypothesis test or a regression on a public dataset."
+    },
+    "maths": {
+      "topics": ["Linear algebra (vectors, matrices)", "Calculus for gradients", "Probability and statistics", "Optimisation basics"],
+      "project": "Implement gradient descent from scratch and write down the maths behind each step."
+    },
+    "evaluation": {
+      "topics": ["Accuracy, precision, recall and F1", "Confusion matrices", "Cross-validation", "Overfitting and data leakage"],
+      "project": "Add an evaluation section to one of your ML projects with a confusion matrix and cross-validation scores."
+    },
+    "security-tools": {
+      "topics": ["Wireshark for packet analysis", "Nmap for scanning", "Burp Suite for web testing", "Practising only in legal lab environments"],
+      "project": "A write-up of a beginner lab on a legal practice platform, showing the tools you used."
+    },
+    "ci-cd": {
+      "topics": ["Continuous integration", "Automated tests on each push", "Build and deploy pipelines", "GitHub Actions or Jenkins"],
+      "project": "Add a pipeline to one of your projects that tests and builds it on every push."
+    },
+    "business-domain": {
+      "topics": ["KPIs and how businesses measure success", "Reading a business problem", "Presenting insights to non-technical people"],
+      "project": "An analysis that answers a concrete business question (for example which products to stock) with a clear recommendation."
+    },
+    "electronics": {
+      "topics": ["Basic circuits and sensors", "UART, SPI and I2C", "Reading a datasheet", "Simple PCB design"],
+      "project": "Interface two sensors with a microcontroller over I2C or SPI and log the readings."
+    },
+    "rtos-iot": {
+      "topics": ["What an RTOS does (tasks, scheduling)", "FreeRTOS basics", "MQTT and IoT protocols", "Writing firmware"],
+      "project": "An IoT node that publishes sensor readings over MQTT to a free dashboard."
+    }
+  }
+}
