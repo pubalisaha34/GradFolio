@@ -50,7 +50,7 @@ parsing and indicative scoring.
 | Job matching | Eligibility gate first, then an explainable Job Match Score per student and job: skills through the skill taxonomy (matched, related, missing), semantic similarity with Sentence Transformers all-MiniLM-L6-v2, and configurable weights. See [Job matching module](#job-matching-module) |
 | Student jobs | `/student/jobs`: open jobs with eligibility shown separately from the match score, the full explanation, and Apply. `/student/applications`: status and withdraw |
 | Recruiter | Company profile; ranked applicants per job with rank, percentile and a "why this score" panel (mockup 3); compare 2 to 4 applicants; shortlist or reject; interview rounds with results; selections and offers. See [Recruiter and placement cell](#recruiter-and-placement-cell) |
-| Placement cell | Season dashboard (mockup 4); student records with verification; companies and recruiter logins; placement drives with eligibility rules and attached jobs; monitoring of every application and offer; department-wise reports with CSV download |
+| Placement cell | Season dashboard (mockup 4); student records with verification; companies and recruiter logins; placement drives with eligibility rules and attached jobs; monitoring of every application and offer; department-wise reports with CSV download; an analytics page (placement rate, readiness by domain, skills in demand vs. student skills, drive funnels, students at risk with a one-click nudge, CSV and PDF export) |
 | Admin | Create accounts of any role, disable or re-enable them; add, rename and delete departments |
 | Notifications | In-app notifications for every role: a bell with the unread count in the sidebar and a Notifications page (mark read or unread, mark all as read, delete). See [Notifications](#notifications) |
 | Not built yet | OCR for scanned resumes; email and push notifications |
@@ -218,6 +218,8 @@ All routes are under `/api`. The full, interactive list is at http://localhost:8
 | `GET`, `POST /placement/drives`; `PUT`, `DELETE /placement/drives/{id}`; `PUT /placement/drives/{id}/jobs` | placement cell | Drives, their eligibility rules and jobs |
 | `GET /placement/applications`, `/placement/offers` | placement cell | Every application and offer (filters: `status`, `company_id`, `drive_id`, `department_id`) |
 | `GET /placement/reports/departments`, `.csv`; `/placement/reports/offers.csv` | placement cell | Department-wise report; CSV downloads |
+| `GET /placement/analytics`; `/placement/reports/analytics.csv`, `.pdf` | placement cell | Analytics for a department and/or batch (`department_id`, `graduation_year`, `academic_year` for drive funnels), as JSON, CSV or PDF |
+| `POST /placement/analytics/nudge` | placement cell | Send chosen students an in-app reminder (optional custom `message`) |
 | `GET`, `POST /admin/users`; `PUT /admin/users/{id}` | admin | List, create, disable or re-enable accounts |
 | `GET`, `POST /admin/departments`; `PUT`, `DELETE /admin/departments/{id}` | admin | Departments |
 | `GET /notifications` | any role | Own notifications, newest first (`unread_only`, `limit`, `offset`), with the unread count |
@@ -385,6 +387,7 @@ opens the page it is about.
 | An offer is made | The student, and the placement cell |
 | A job is opened (posted as open, or a draft is opened) | Eligible students who have at least one of its key skills (or every eligible student if it lists no skills), and the placement cell |
 | A placement drive is opened (created as active, or a draft is made active) | Every student who meets the drive's rules |
+| The placement cell nudges a student from the analytics page | That student, pointing to open jobs or to their readiness page |
 
 How it works: every event calls one function in `backend/app/services/notifications.py`, which
 adds rows to the `notifications` table in the same transaction as the change itself (so nothing is

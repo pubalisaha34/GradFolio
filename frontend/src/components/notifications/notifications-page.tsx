@@ -17,6 +17,7 @@ import {
   ClipboardList,
   Handshake,
   Megaphone,
+  Send,
   Star,
   Trash2,
   UserPlus,
@@ -44,6 +45,7 @@ const ICONS: Record<string, LucideIcon> = {
   job_posted: Briefcase,
   offer_recorded: Handshake,
   drive_created: Megaphone,
+  placement_nudge: Send,
 };
 
 type Filter = "all" | "unread";

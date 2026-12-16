@@ -15,6 +15,7 @@ is never sent for something that was rolled back.
     offer made                     the student and the placement cell
     new matching job opened        eligible students whose skills match the job, and the placement cell
     placement drive opened         eligible students
+    nudge from the placement cell  the students it picked on the analytics page
 
 Only in-app notifications exist for now. Email and push notifications are future
 scope: they would be extra "channels" called from `_add`, with the same events.
@@ -60,6 +61,7 @@ class NotificationType(str, enum.Enum):
     JOB_POSTED = "job_posted"
     OFFER_RECORDED = "offer_recorded"
     DRIVE_CREATED = "drive_created"
+    PLACEMENT_NUDGE = "placement_nudge"
 
 
 # The status-change messages a student sees. "{job}" and "{company}" are filled in.
@@ -290,3 +292,32 @@ def notify_drive_opened(db: Session, drive: PlacementDrive) -> int:
         )
         count += 1
     return count
+
+
+# --- Nudges from the placement cell -------------------------------------------------
+
+
+def notify_nudge(db: Session, student: StudentProfile, reasons: list[str], message: str | None = None) -> Notification:
+    """A reminder from the placement cell to a student who is falling behind.
+
+    Without a custom `message`, the text follows the student's situation: no live
+    applications points them to the jobs page, low readiness to their readiness page.
+    """
+    no_applications = any("application" in r.lower() for r in reasons)
+    low_readiness = any("readiness" in r.lower() for r in reasons)
+    if no_applications:
+        link = "/student/jobs"
+        default = "You have no active applications. Have a look at the open jobs that match your profile and apply."
+    else:
+        link = "/student/readiness"
+        default = "Your readiness evidence is thin. See the suggested next steps and add your projects and skills."
+    if no_applications and low_readiness:
+        default += " Your readiness page also lists the next steps for your best-fit domain."
+    return _add(
+        db,
+        student.user_id,
+        NotificationType.PLACEMENT_NUDGE,
+        "A reminder from the placement cell",
+        (message or "").strip() or default,
+        link,
+    )
