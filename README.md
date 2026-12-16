@@ -42,7 +42,7 @@ parsing and indicative scoring.
 | Roles | Student, recruiter, placement cell, admin. Every API route checks the role; students only ever see their own data |
 | Student profile | Academic details, skills, projects, internships, certifications (`/api/students/me...`) |
 | Student dashboard | Matches mockup 1: resume scores, profile completeness, open jobs with the eligibility check, application status |
-| Resume upload and parsing | Upload a PDF (checked for type, size, pages and a text layer), stored as a new version; PyMuPDF + spaCy + rules extract contact details, education, skills, projects, experience, certifications and achievements. See [Resume module](#resume-module) |
+| Resume upload and parsing | Upload a PDF or Word .docx (checked for type, size, pages and a text layer), stored as a new version; PyMuPDF + spaCy + rules extract contact details, education, skills, projects, experience, certifications and achievements. See [Resume module](#resume-module) |
 | Review screen | `/student/resume` (mockup 2): edit what was extracted, with a confidence badge per field, then save it to the profile |
 | Resume scores | Indicative Resume Quality Score and ATS-style score, with a pass/fix list and suggestions. Weights are configurable |
 | Domain readiness | Indicative readiness for nine career domains from documented evidence, with per-competency evidence, strengths, gaps and next steps (`/student/readiness`, top domains on the dashboard). Frameworks are configurable. See [Domain readiness module](#domain-readiness-module) |
@@ -185,10 +185,10 @@ All routes are under `/api`. The full, interactive list is at http://localhost:8
 | `GET`, `PUT /students/me` | student | Read or update own profile (incl. skills) |
 | `POST`, `DELETE /students/me/projects`, `/experiences`, `/certifications` | student | Add or remove items |
 | `GET /students/me/dashboard` | student | Everything the dashboard shows |
-| `POST /students/me/resumes` | student | Upload a resume PDF (form field `file`); it is stored and parsed |
+| `POST /students/me/resumes` | student | Upload a resume PDF or .docx (form field `file`); it is stored and parsed |
 | `GET /students/me/resumes` | student | All uploaded versions, newest first, with their scores |
 | `GET /students/me/resumes/{id}` | student | What the parser extracted, with confidence values, and the latest scores |
-| `GET /students/me/resumes/{id}/file` | student | The original PDF |
+| `GET /students/me/resumes/{id}/file` | student | The original PDF or .docx |
 | `PUT /students/me/resumes/{id}/verify` | student | Send the corrected data: it is added to the profile and the resume is scored |
 | `GET /domains` | logged in | The nine domain frameworks, weights and evidence points in use |
 | `GET /students/me/domain-readiness` | student | Readiness for every domain from the current profile (nothing saved) |
@@ -231,15 +231,15 @@ project guide. The code is in `backend/app/resume/`, one file per step:
 
 | Step | File | What it does |
 | --- | --- | --- |
-| 3.1 Validate | `extract.py` | Only PDFs, up to `MAX_RESUME_SIZE_MB` (5) and `MAX_RESUME_PAGES` (4), not password-protected, and with real text (scanned images are rejected with a clear message) |
+| 3.1 Validate | `extract.py` | PDF or Word (.docx) files (old .doc files get a clear message), up to `MAX_RESUME_SIZE_MB` (5) and `MAX_RESUME_PAGES` (4), not password-protected, and with real text (scanned images are rejected with a clear message) |
 | 3.2 Store | `app/services/storage.py` | Saves the PDF as a new version, either on disk (`local`) or in MinIO/S3 (`minio`, falling back to disk if MinIO is down). The database keeps only the file key |
-| 3.3 Extract | `extract.py` | PyMuPDF reads every line with its font, size, boldness and position; also counts fonts, images, pages and detects two-column layouts |
-| 3.4 Sections | `sections.py` | Finds headings such as Education, Skills, Projects, Experience (a list of common wordings; style raises the confidence) |
-| 3.5 Entities | `entities.py` | Regular expressions for e-mail, phone, links, dates and CGPA; spaCy's named-entity recogniser for names, colleges and companies |
-| 3.6 Skills | `skills.py` | A skill dictionary maps spellings to one name ("reactjs" to "React"); spaCy's PhraseMatcher finds skills mentioned in projects too |
+| 3.3 Extract | `extract.py` | PyMuPDF reads every line of a PDF with its font, size, boldness and position; python-docx reads Word paragraphs, list bullets, tables and page headers. Fonts, images and pages are counted, and two-column layouts are read one column at a time |
+| 3.4 Sections | `sections.py` | Finds headings such as Education, Skills, Projects, Experience: about 300 common wordings ("Projects Undertaken", "Internships / Trainings", "Positions of Responsibility"), spaced-out letters ("E D U C A T I O N"), headings on the same line as their content ("Skills: Python, Java") and unlisted headings with a give-away word ("Technical Toolkit") |
+| 3.5 Entities | `entities.py` | Regular expressions for e-mail, phone, links, dates ("Aug. 2024 -- Dec. 2024", "May–July 2025", "05/23") and CGPA (a GPA out of 4 is converted to the 10-point scale); education tables (Class X / XII / B.Tech rows); company names without the city; spaCy's named-entity recogniser for names, colleges and companies |
+| 3.6 Skills | `skills.py` | A dictionary of about 300 skills across software, data, electronics, mechanical, civil and business maps spellings to one name ("reactjs" to "React"); spaCy's PhraseMatcher finds skills mentioned in projects too |
 | 3.7 Structure | `parser.py` | One JSON result with a confidence value (0 to 1) per field, stored in `resumes.parsed_data` |
-| 3.8, 3.9 Review | `/student/resume` page, `app/services/resumes.py` | The student corrects the fields; new items are **added** to the profile (nothing is deleted), CGPA and graduation year only fill empty fields |
-| 4.0 Score | `scoring.py`, `scoring_weights.json` | Rule-based checks with weights, giving the two scores and suggestions |
+| 3.8, 3.9 Review | `/student/resume` page, `app/services/resumes.py` | The student corrects the fields; the newest verified resume **replaces** what earlier resumes put in the profile (items added by hand on the profile page are never removed); CGPA and graduation year only fill empty fields |
+| 4.0 Score | `scoring.py`, `bullets.py`, `scoring_weights.json` | Rule-based checks with weights, giving the two scores and suggestions, plus line-by-line feedback on every bullet point (action verb, numbers, result, length, vague words, passive voice, "I") and formatting checks (font size, consistent dates, dates on every job) |
 
 **About the scores.** Both are GradFolio's own rule-based checks and are labelled *indicative*
 everywhere they appear. The "ATS-style" score estimates whether software can read the file
@@ -255,6 +255,13 @@ Restart the backend after changing it.
 a sparse one, a two-column one, a scanned image (rejected on upload) and a Word-style export
 where bullets and right-aligned dates are separate pieces of text. Recreate them with
 `python -m scripts.make_sample_resumes`.
+
+**Measuring accuracy.** `backend/tests/eval_resumes/` holds realistic made-up resumes in many
+layouts (LaTeX, Word, two-column, Indian table-style CVs, mechanical, civil, commerce), each with
+the right answers in `truth.json`, plus two holdout sets that were not used to tune the parser.
+Run `python -m scripts.eval_parser -v` from `backend/` for accuracy per field and every miss
+(`--dir` points it at another folder with its own `truth.json`). Recreate the files with
+`python -m scripts.make_eval_resumes`. `tests/test_resume_accuracy.py` fails if accuracy drops.
 
 **Known limits.** Scanned resumes need OCR (future scope). Unusual layouts, tables and heading
 names that are not in the list can put text in the wrong section; that is why the student

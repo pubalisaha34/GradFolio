@@ -1,0 +1,573 @@
+{
+  "latex_classic.pdf": {
+    "contact": {
+      "name": "Arjun Mehta",
+      "email": "arjun.mehta.demo@example.com",
+      "phone": "9830012345",
+      "linkedin": "linkedin.com/in/arjun-mehta-demo",
+      "github": "github.com/arjunm-demo"
+    },
+    "sections": [
+      "education",
+      "experience",
+      "projects",
+      "skills",
+      "achievements"
+    ],
+    "education": [
+      {
+        "institution": "Jadavpur University",
+        "degree": "Bachelor of Engineering in Computer Science and Engineering",
+        "end_year": 2026,
+        "score": 9.12
+      },
+      {
+        "institution": "South Point High School",
+        "degree": "Class XII",
+        "end_year": 2022,
+        "score": 94.2
+      }
+    ],
+    "skills": [
+      "C++",
+      "Python",
+      "Go",
+      "JavaScript",
+      "TypeScript",
+      "SQL",
+      "React",
+      "Node.js",
+      "FastAPI",
+      "PyTorch",
+      "Git",
+      "Docker",
+      "Kubernetes",
+      "AWS",
+      "Linux",
+      "Redis"
+    ],
+    "projects": [
+      "Gitlytics",
+      "ChessVision"
+    ],
+    "experience": [
+      {
+        "organization": "Razorpay",
+        "role": "Software Engineering Intern",
+        "start": "2025-05"
+      },
+      {
+        "organization": "CMATER Lab, Jadavpur University",
+        "role": "Undergraduate Researcher",
+        "start": "2024-08"
+      }
+    ],
+    "certifications": [],
+    "achievements": 2
+  },
+  "indian_table.pdf": {
+    "contact": {
+      "name": "Sneha Banerjee",
+      "email": "sneha.banerjee.demo@example.com",
+      "phone": "9123456780",
+      "linkedin": null,
+      "github": null
+    },
+    "sections": [
+      "summary",
+      "education",
+      "skills",
+      "projects",
+      "experience",
+      "certifications",
+      "achievements"
+    ],
+    "education": [
+      {
+        "institution": "Heritage Institute of Technology",
+        "degree": "B.Tech (CSE)",
+        "end_year": 2026,
+        "score": 8.21
+      },
+      {
+        "institution": "Delhi Public School, Ruby Park",
+        "degree": "Class XII",
+        "end_year": 2022,
+        "score": 92.6
+      },
+      {
+        "institution": "Delhi Public School, Ruby Park",
+        "degree": "Class X",
+        "end_year": 2020,
+        "score": 95.2
+      }
+    ],
+    "skills": [
+      "C",
+      "Java",
+      "Python",
+      "HTML",
+      "CSS",
+      "JavaScript",
+      "PHP",
+      "MySQL",
+      "VS Code",
+      "Git",
+      "Eclipse"
+    ],
+    "projects": [
+      "Online Blood Bank Management System",
+      "Fake News Detection using Machine Learning"
+    ],
+    "experience": [
+      {
+        "organization": "Ardent Computech Pvt. Ltd.",
+        "role": "Summer Training on Java Full Stack Development",
+        "start": "2024-06"
+      },
+      {
+        "organization": "Webskitters Technology Solutions",
+        "role": "Web Development Intern",
+        "start": "2025-01"
+      }
+    ],
+    "certifications": [
+      "Python for Data Science",
+      "Java (Basic)"
+    ],
+    "achievements": 2
+  },
+  "sidebar_two_column.pdf": {
+    "contact": {
+      "name": "Ritika Ghosh",
+      "email": "ritika.ghosh.demo@example.com",
+      "phone": "9051023456",
+      "linkedin": "linkedin.com/in/ritika-ghosh-demo",
+      "github": null
+    },
+    "sections": [
+      "summary",
+      "experience",
+      "projects",
+      "education",
+      "skills",
+      "certifications"
+    ],
+    "education": [
+      {
+        "institution": "St. Xavier's College",
+        "degree": "B.Sc. (Hons) Statistics",
+        "end_year": 2024,
+        "score": 8.7
+      }
+    ],
+    "skills": [
+      "Python",
+      "SQL",
+      "Power BI",
+      "Tableau",
+      "Excel",
+      "Pandas",
+      "Statistics",
+      "A/B Testing"
+    ],
+    "projects": [
+      "Sales Forecasting Dashboard",
+      "Customer Churn Analysis"
+    ],
+    "experience": [
+      {
+        "organization": "Deloitte USI",
+        "role": "Data Analyst Intern",
+        "start": "2025-01"
+      },
+      {
+        "organization": "Tata Steel",
+        "role": "Business Analyst Intern",
+        "start": "2024-05"
+      }
+    ],
+    "certifications": [
+      "Google Data Analytics Certificate",
+      "Microsoft Power BI Data Analyst Associate"
+    ],
+    "achievements": 0
+  },
+  "letter_spaced.pdf": {
+    "contact": {
+      "name": "Karthik Iyer",
+      "email": "karthik.iyer.demo@example.com",
+      "phone": "9845012345",
+      "linkedin": null,
+      "github": "github.com/karthik-iyer-demo"
+    },
+    "sections": [
+      "education",
+      "experience",
+      "projects",
+      "skills",
+      "certifications"
+    ],
+    "education": [
+      {
+        "institution": "Vellore Institute of Technology",
+        "degree": "B.Tech in Electronics and Communication Engineering",
+        "end_year": 2025,
+        "score": 9.0
+      }
+    ],
+    "skills": [
+      "Python",
+      "C",
+      "Embedded C",
+      "MATLAB",
+      "TensorFlow",
+      "TensorFlow Lite",
+      "Arduino",
+      "Verilog",
+      "IoT",
+      "Signal Processing"
+    ],
+    "projects": [
+      "Smart Irrigation Controller",
+      "Keyword Spotting on Microcontrollers"
+    ],
+    "experience": [
+      {
+        "organization": "Samsung R&D Institute",
+        "role": "Machine Learning Intern",
+        "start": "2024-08"
+      },
+      {
+        "organization": "Bharat Electronics Limited",
+        "role": "Embedded Systems Intern",
+        "start": "2023-06"
+      }
+    ],
+    "certifications": [
+      "Deep Learning Specialization",
+      "Embedded Systems Essentials with Arm"
+    ],
+    "achievements": 0
+  },
+  "inline_headings.pdf": {
+    "contact": {
+      "name": "Aditya Kumar",
+      "email": "aditya.kumar.demo@example.com",
+      "phone": "7003123456",
+      "linkedin": "linkedin.com/in/aditya-kumar-demo",
+      "github": null
+    },
+    "sections": [
+      "education",
+      "experience",
+      "projects",
+      "skills",
+      "certifications",
+      "achievements"
+    ],
+    "education": [
+      {
+        "institution": "National Institute of Technology, Durgapur",
+        "degree": "B.Tech, Computer Science and Engineering",
+        "end_year": 2025,
+        "score": 8.04
+      }
+    ],
+    "skills": [
+      "Java",
+      "Spring Boot",
+      "Hibernate",
+      "MySQL",
+      "REST APIs",
+      "Git",
+      "Jenkins",
+      "Kotlin",
+      "Firebase"
+    ],
+    "projects": [
+      "Hotel Booking API",
+      "Expense Splitter App"
+    ],
+    "experience": [
+      {
+        "organization": "Tata Consultancy Services",
+        "role": "Assistant System Engineer Trainee",
+        "start": "2025-06"
+      }
+    ],
+    "certifications": [
+      "Oracle Certified Associate, Java SE 8 Programmer"
+    ],
+    "achievements": 1
+  },
+  "mechanical.pdf": {
+    "contact": {
+      "name": "Rohan Verma",
+      "email": "rohan.verma.demo@example.com",
+      "phone": "8017654321",
+      "linkedin": null,
+      "github": null
+    },
+    "sections": [
+      "education",
+      "skills",
+      "experience",
+      "projects",
+      "achievements",
+      "certifications"
+    ],
+    "education": [
+      {
+        "institution": "Indian Institute of Engineering Science and Technology, Shibpur",
+        "degree": "B.Tech in Mechanical Engineering",
+        "end_year": 2025,
+        "score": 7.9
+      },
+      {
+        "institution": "Kendriya Vidyalaya Fort William",
+        "degree": "AISSCE (CBSE)",
+        "end_year": 2021,
+        "score": 89.4
+      }
+    ],
+    "skills": [
+      "SolidWorks",
+      "AutoCAD",
+      "CATIA",
+      "ANSYS",
+      "MATLAB",
+      "Python",
+      "CNC Programming",
+      "GD&T",
+      "Lean Manufacturing"
+    ],
+    "projects": [
+      "Design and Analysis of a Formula Student Chassis",
+      "Solar-Powered Water Pump"
+    ],
+    "experience": [
+      {
+        "organization": "Tata Motors",
+        "role": "Vocational Trainee",
+        "start": "2024-06"
+      }
+    ],
+    "certifications": [
+      "Six Sigma Yellow Belt"
+    ],
+    "achievements": 1
+  },
+  "commerce_mba.pdf": {
+    "contact": {
+      "name": "Neha Agarwal",
+      "email": "neha.agarwal.demo@example.com",
+      "phone": "9831077889",
+      "linkedin": "linkedin.com/in/neha-agarwal-demo",
+      "github": null
+    },
+    "sections": [
+      "summary",
+      "education",
+      "experience",
+      "skills",
+      "projects",
+      "achievements",
+      "certifications"
+    ],
+    "education": [
+      {
+        "institution": "Indian Institute of Management Shillong",
+        "degree": "MBA, Finance",
+        "end_year": 2027,
+        "score": null
+      },
+      {
+        "institution": "The Bhawanipur Education Society College",
+        "degree": "Bachelor of Business Administration (BBA)",
+        "end_year": 2023,
+        "score": 84.5
+      }
+    ],
+    "skills": [
+      "Financial Modelling",
+      "Excel",
+      "Tally ERP 9",
+      "SAP FICO",
+      "Power BI",
+      "Market Research",
+      "Equity Research"
+    ],
+    "projects": [
+      "Working Capital Analysis of Indian Cement Companies"
+    ],
+    "experience": [
+      {
+        "organization": "KPMG India",
+        "role": "Audit Associate",
+        "start": "2023-07"
+      },
+      {
+        "organization": "ICICI Securities",
+        "role": "Summer Intern",
+        "start": "2026-05"
+      }
+    ],
+    "certifications": [
+      "NISM Series V-A: Mutual Fund Distributors",
+      "Financial Modelling & Valuation Analyst"
+    ],
+    "achievements": 1
+  },
+  "word_styled.docx": {
+    "contact": {
+      "name": "Ishita Sen",
+      "email": "ishita.sen.demo@example.com",
+      "phone": "9874155566",
+      "linkedin": "linkedin.com/in/ishita-sen-demo",
+      "github": null
+    },
+    "sections": [
+      "education",
+      "experience",
+      "projects",
+      "skills",
+      "certifications",
+      "achievements"
+    ],
+    "education": [
+      {
+        "institution": "Techno Main Salt Lake",
+        "degree": "B.Tech, Information Technology",
+        "end_year": 2026,
+        "score": 8.45
+      },
+      {
+        "institution": "Mahadevi Birla Shishu Vihar",
+        "degree": "Higher Secondary (WBCHSE)",
+        "end_year": 2022,
+        "score": 88.0
+      }
+    ],
+    "skills": [
+      "Python",
+      "Java",
+      "React",
+      "Firebase",
+      "SQL",
+      "Power BI",
+      "Streamlit",
+      "spaCy",
+      "Git"
+    ],
+    "projects": [
+      "Campus Event Hub",
+      "Resume Screener"
+    ],
+    "experience": [
+      {
+        "organization": "Cognizant",
+        "role": "Programmer Analyst Trainee",
+        "start": "2026-01"
+      }
+    ],
+    "certifications": [
+      "AWS Certified Cloud Practitioner"
+    ],
+    "achievements": 1
+  },
+  "word_plain.docx": {
+    "contact": {
+      "name": "Vikram Singh",
+      "email": "vikram.singh.demo@example.com",
+      "phone": "9876501234",
+      "linkedin": null,
+      "github": "github.com/vikram-singh-demo"
+    },
+    "sections": [
+      "summary",
+      "education",
+      "experience",
+      "projects",
+      "skills",
+      "certifications"
+    ],
+    "education": [
+      {
+        "institution": "Amity University",
+        "degree": "Bachelor of Computer Applications (BCA)",
+        "end_year": 2023,
+        "score": 78.0
+      }
+    ],
+    "skills": [
+      "JavaScript",
+      "Python",
+      "SQL",
+      "Node.js",
+      "Express.js",
+      "MongoDB",
+      "PostgreSQL",
+      "Docker",
+      "Jenkins"
+    ],
+    "projects": [
+      "URL Shortener"
+    ],
+    "experience": [
+      {
+        "organization": "Infosys",
+        "role": "Systems Engineer",
+        "start": "2023-10"
+      }
+    ],
+    "certifications": [
+      "Infosys Certified Node.js Developer"
+    ],
+    "achievements": 0
+  },
+  "word_two_column.docx": {
+    "contact": {
+      "name": "Meera Pillai",
+      "email": "meera.pillai.demo@example.com",
+      "phone": "9447011223",
+      "linkedin": null,
+      "github": "github.com/meera-pillai-demo"
+    },
+    "sections": [
+      "skills",
+      "experience",
+      "projects",
+      "education"
+    ],
+    "education": [
+      {
+        "institution": "College of Engineering Trivandrum",
+        "degree": "B.Tech, Computer Science and Engineering",
+        "end_year": 2026,
+        "score": 8.9
+      }
+    ],
+    "skills": [
+      "Python",
+      "Django",
+      "PostgreSQL",
+      "Docker",
+      "AWS",
+      "Celery",
+      "Redis"
+    ],
+    "projects": [
+      "Library Seat Booking"
+    ],
+    "experience": [
+      {
+        "organization": "Zoho Corporation",
+        "role": "Backend Developer Intern",
+        "start": "2025-06"
+      }
+    ],
+    "certifications": [],
+    "achievements": 0
+  }
+}

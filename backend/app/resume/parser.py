@@ -1,6 +1,7 @@
-"""Step 3.7: turn a PDF into one structured, editable result.
+"""Step 3.7: turn a PDF or Word file into one structured, editable result.
 
-    parsed = parse_resume(pdf_bytes)
+    parsed = parse_file(file_bytes, "resume.docx")   # PDF or Word
+    parsed = parse_resume(pdf_bytes)                 # the same, kept for older callers
 
 The result is a plain dictionary (stored as JSON in `resumes.parsed_data`):
 
@@ -23,7 +24,7 @@ Nothing here is final: the student reviews and corrects it on the review screen.
 """
 
 from app.resume import entities as ent
-from app.resume.extract import extract_pdf
+from app.resume.extract import extract_file
 from app.resume.sections import split_sections
 
 # The sections a student resume is expected to have, in a friendly wording.
@@ -36,7 +37,12 @@ EXPECTED_SECTIONS = {
 
 
 def parse_resume(data: bytes) -> dict:
-    pdf = extract_pdf(data)
+    return parse_file(data)
+
+
+def parse_file(data: bytes, filename: str = "") -> dict:
+    """Parse a PDF or .docx resume. The file type is read from the bytes, not the name."""
+    pdf = extract_file(data)
     full_text = pdf.text
     sections = split_sections(pdf.lines, pdf.body_font_size)
 
@@ -44,7 +50,8 @@ def parse_resume(data: bytes) -> dict:
         """All lines of every section with this name (a resume may repeat a heading)."""
         return [line for section in sections if section.name == name for line in section.lines]
 
-    header = lines_of("header")
+    # A "Contact" heading (common in sidebars) holds what is normally in the header.
+    header = lines_of("header") + lines_of("contact")
     summary_text = " ".join(line.text for line in lines_of("summary")).strip()
 
     parsed = {
@@ -59,9 +66,10 @@ def parse_resume(data: bytes) -> dict:
         "sections": [
             {"name": s.name, "heading": s.heading, "confidence": s.confidence}
             for s in sections
-            if s.heading is not None
+            if s.heading is not None and s.name != "contact"
         ],
         "layout": {
+            "format": pdf.stats.get("format", "pdf"),
             "page_count": pdf.page_count,
             "word_count": len(full_text.split()),
             "fonts": pdf.fonts,
@@ -88,4 +96,10 @@ def _warnings(parsed: dict) -> list[str]:
         warnings.append("No phone number was found.")
     if parsed["layout"]["multi_column"]:
         warnings.append("The resume seems to use two columns, so some text may be in the wrong section.")
+    for entry in parsed["education"]:
+        if entry.get("original_score"):
+            warnings.append(
+                f"Your GPA {entry['original_score']} was converted to {entry['score']} on a 10-point scale. "
+                "Change it if your college uses a different conversion."
+            )
     return warnings

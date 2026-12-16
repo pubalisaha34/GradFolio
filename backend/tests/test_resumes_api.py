@@ -205,3 +205,52 @@ def test_new_tech_used_in_several_projects_is_created_once(client, users):
     ]
     response = client.put(f"/api/students/me/resumes/{uploaded['resume_id']}/verify", headers=headers, json=payload)
     assert response.status_code == 200, response.text
+
+
+def test_word_resume_upload_and_download(client, users):
+    from pathlib import Path
+
+    headers = login(client, "student@test.dev")
+    data = (Path(__file__).parent / "eval_resumes" / "word_styled.docx").read_bytes()
+    docx_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    response = _upload(client, headers, name="cv.docx", data=data, content_type=docx_type)
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["parse_status"] == "parsed"
+    assert body["parsed_data"]["contact"]["email"] == "ishita.sen.demo@example.com"
+    download = client.get(f"/api/students/me/resumes/{body['resume_id']}/file", headers=headers)
+    assert download.headers["content-type"] == docx_type
+    assert download.content == data
+
+
+def test_verify_returns_line_by_line_feedback(client, users):
+    headers = login(client, "student@test.dev")
+    uploaded = _upload(client, headers).json()
+    url = f"/api/students/me/resumes/{uploaded['resume_id']}/verify"
+    analysis = client.put(url, headers=headers, json=_verified_payload(uploaded["parsed_data"])).json()["resume"]["analysis"]
+    points = analysis["bullet_feedback"]
+    assert points and analysis["bullet_summary"]["total"] == len(points)
+    assert {"text", "where", "score", "verdict", "issues", "strengths"} <= set(points[0])
+
+
+def test_newer_resume_replaces_items_from_the_older_one(client, users):
+    headers = login(client, "student@test.dev")
+    first = _upload(client, headers).json()
+    payload = _verified_payload(first["parsed_data"])
+    client.put(f"/api/students/me/resumes/{first['resume_id']}/verify", headers=headers, json=payload)
+    # A project added by hand on the profile page must survive.
+    client.post("/api/students/me/projects", headers=headers, json={"title": "Hand-made project"})
+
+    second = _upload(client, headers).json()
+    newer = _verified_payload(second["parsed_data"])
+    dropped = newer["projects"].pop()["title"]
+    newer["skills"] = [s for s in newer["skills"] if s != "Docker"]
+    result = client.put(f"/api/students/me/resumes/{second['resume_id']}/verify", headers=headers, json=newer).json()
+    assert result["changes"]["projects_removed"] == 1
+    assert result["changes"]["skills_removed"] >= 1
+
+    profile = client.get("/api/students/me", headers=headers).json()
+    titles = [p["title"] for p in profile["projects"]]
+    assert dropped not in titles
+    assert "Hand-made project" in titles
+    assert "Docker" not in {s["canonical_name"] for s in profile["skills"]}

@@ -1,0 +1,164 @@
+{
+  "modern_pdf.pdf": {
+    "contact": {
+      "name": "Tanvi Deshpande",
+      "email": "tanvi.deshpande.demo@example.com",
+      "phone": "7709031245",
+      "linkedin": "linkedin.com/in/tanvi-deshpande-demo",
+      "github": "github.com/tanvi-d-demo"
+    },
+    "sections": [
+      "summary",
+      "experience",
+      "projects",
+      "education",
+      "skills",
+      "certifications"
+    ],
+    "education": [
+      {
+        "institution": "Pune Institute of Computer Technology (PICT)",
+        "degree": "B.E. Computer Engineering",
+        "end_year": 2026,
+        "score": 9.24
+      }
+    ],
+    "skills": [
+      "Go",
+      "Python",
+      "Java",
+      "FastAPI",
+      "PostgreSQL",
+      "Apache Kafka",
+      "Docker",
+      "Kubernetes",
+      "PyTorch",
+      "Hugging Face"
+    ],
+    "projects": [
+      "SahaYak — Marathi voice assistant",
+      "Ledgerly — expense tracker"
+    ],
+    "experience": [
+      {
+        "organization": "Persistent Systems",
+        "role": "Backend Engineering Intern",
+        "start": "2026-01"
+      },
+      {
+        "organization": "IISc Bangalore",
+        "role": "NLP Research Intern",
+        "start": "2025-05"
+      }
+    ],
+    "certifications": [
+      "Google Cloud Associate Cloud Engineer"
+    ],
+    "achievements": 0
+  },
+  "civil_docx.docx": {
+    "contact": {
+      "name": "Subhajit Paul",
+      "email": "subhajit.paul.demo@example.com",
+      "phone": "9733012345",
+      "linkedin": null,
+      "github": null
+    },
+    "sections": [
+      "summary",
+      "education",
+      "skills",
+      "experience",
+      "projects"
+    ],
+    "education": [
+      {
+        "institution": "Jalpaiguri Government Engineering College",
+        "degree": "B.Tech (Civil)",
+        "end_year": 2025,
+        "score": 8.35
+      },
+      {
+        "institution": "Siliguri Boys' High School",
+        "degree": "Higher Secondary",
+        "end_year": 2021,
+        "score": 84.0
+      },
+      {
+        "institution": "Siliguri Boys' High School",
+        "degree": "Madhyamik",
+        "end_year": 2019,
+        "score": 88.0
+      }
+    ],
+    "skills": [
+      "AutoCAD",
+      "STAAD Pro",
+      "Revit",
+      "Excel",
+      "Primavera"
+    ],
+    "projects": [
+      "Use of Fly Ash in Rigid Pavements"
+    ],
+    "experience": [
+      {
+        "organization": "Larsen & Toubro Construction",
+        "role": "Site Trainee",
+        "start": "2024-06"
+      }
+    ],
+    "certifications": [],
+    "achievements": 0
+  },
+  "compact_latex.pdf": {
+    "contact": {
+      "name": "Rahul Krishnan",
+      "email": "rahul.k.demo@example.com",
+      "phone": "9840011223",
+      "linkedin": "linkedin.com/in/rahulk-demo",
+      "github": null
+    },
+    "sections": [
+      "education",
+      "experience",
+      "projects",
+      "skills"
+    ],
+    "education": [
+      {
+        "institution": "Anna University, College of Engineering Guindy",
+        "degree": "B.E. in Mechanical Engineering",
+        "end_year": 2025,
+        "score": 8.1
+      }
+    ],
+    "skills": [
+      "SolidWorks",
+      "ANSYS",
+      "MATLAB",
+      "Simulink",
+      "Minitab",
+      "Six Sigma",
+      "Lean Manufacturing",
+      "GD&T"
+    ],
+    "projects": [
+      "Regenerative Braking for E-Rickshaws"
+    ],
+    "experience": [
+      {
+        "organization": "Ashok Leyland",
+        "role": "Graduate Engineer Trainee",
+        "start": "2025-08"
+      },
+      {
+        "organization": "Hyundai Motor India",
+        "role": "Summer Intern",
+        "start": "2024-05"
+      }
+    ],
+    "certifications": [],
+    "achievements": 0
+  }
+}

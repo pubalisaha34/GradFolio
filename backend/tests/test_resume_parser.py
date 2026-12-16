@@ -174,5 +174,5 @@ def test_word_style_projects(word_style):
 
 def test_word_style_skills_in_brackets(word_style):
     names = {s["name"] for s in word_style["skills"]}
-    assert {"Bash", "Linux", "Apache", "MySQL", "PHP", "AWS", "Docker", "React"} <= names
+    assert {"Bash", "Linux", "Apache HTTP Server", "MySQL", "PHP", "AWS", "Docker", "React"} <= names
     assert not any("(" in n or ")" in n for n in names)

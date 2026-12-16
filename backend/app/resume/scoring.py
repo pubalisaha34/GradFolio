@@ -17,6 +17,9 @@ How a score is worked out:
   facts PyMuPDF found in the PDF (text layer, headings, columns, fonts, images, pages).
 
 Every check comes back with a short explanation and, if not fully met, a suggestion.
+
+On top of the two scores, every bullet point gets its own feedback (see bullets.py):
+what is good about it, what to fix and how. That list is returned as `bullet_feedback`.
 """
 
 import json
@@ -26,8 +29,9 @@ from functools import lru_cache
 from pathlib import Path
 
 from app.core.config import get_settings
+from app.resume.bullets import FIRST_PERSON, opening_verb, review_points
+from app.resume.entities import DATE_RANGE, skills_mentioned
 from app.resume.parser import EXPECTED_SECTIONS
-from app.resume.entities import skills_mentioned
 from app.resume.skills import category_of
 
 DEFAULT_WEIGHTS_FILE = Path(__file__).with_name("scoring_weights.json")
@@ -37,22 +41,7 @@ DISCLAIMER = (
     "They are a guide to improve your resume, not the result of any company's ATS."
 )
 
-# Strong verbs that start a good bullet point ("Built", "Led", ...), in lower case.
-ACTION_VERBS = {
-    "achieved", "analysed", "analyzed", "architected", "automated", "built", "collaborated", "conducted",
-    "configured", "contributed", "coordinated", "created", "debugged", "delivered", "deployed", "designed",
-    "developed", "engineered", "enhanced", "established", "evaluated", "executed", "implemented", "improved",
-    "increased", "integrated", "introduced", "launched", "led", "maintained", "managed", "mentored", "migrated",
-    "optimised", "optimized", "organised", "organized", "planned", "presented", "programmed", "published",
-    "reduced", "refactored", "researched", "resolved", "scaled", "secured", "simplified", "solved",
-    "streamlined", "tested", "trained", "won", "wrote", "added", "modelled", "modeled", "visualised",
-    "visualized", "prototyped", "spearheaded", "headed", "initiated", "ranked", "awarded", "validated",
-    "verified", "compared", "extended", "translated", "migrated", "monitored", "modelled", "threat-modelled",
-    "benchmarked", "orchestrated", "containerized", "containerised", "authored", "assisted", "supported",
-    "volunteered", "taught", "facilitated", "demonstrated", "drove", "owned", "shipped", "won", "qualified",
-}
 NUMBER = re.compile(r"\d")
-FIRST_PERSON = re.compile(r"\b(i|me|my|myself)\b", re.IGNORECASE)
 
 
 @dataclass
@@ -102,13 +91,16 @@ def _ratio(have: float, want: float) -> float:
 def score_resume(verified: dict, parsed: dict, weights: dict | None = None) -> dict:
     """Both scores with their checks, ready to store and to send to the frontend."""
     weights = weights or load_weights()
-    quality = quality_checks(verified, parsed, weights)
+    points = review_points(verified)
+    quality = quality_checks(verified, parsed, weights, points)
     ats = ats_checks(verified, parsed, weights)
     return {
         "quality_score": _total(quality),
         "ats_score": _total(ats),
         "quality_checks": [asdict(c) | {"passed": c.passed} for c in quality],
         "ats_checks": [asdict(c) | {"passed": c.passed} for c in ats],
+        "bullet_feedback": points["points"],
+        "bullet_summary": points["summary"],
         "disclaimer": DISCLAIMER,
     }
 
@@ -117,9 +109,15 @@ def feedback_summary(result: dict, limit: int = 4) -> str:
     """Top suggestions as plain text, for `resume_analyses.feedback_text`."""
     failed = [c for c in result["quality_checks"] + result["ats_checks"] if c["suggestion"]]
     failed.sort(key=lambda c: c["weight"] * (1 - c["value"]), reverse=True)
-    if not failed:
+    lines = [f"- {c['suggestion']}" for c in failed[:limit]]
+    # The weakest bullet point, quoted, so the student knows exactly where to start.
+    weakest = min(result.get("bullet_feedback", []), key=lambda b: b["score"], default=None)
+    if weakest and weakest["issues"]:
+        short = weakest["text"] if len(weakest["text"]) <= 70 else weakest["text"][:67] + "..."
+        lines.append(f"- Rewrite \u201c{short}\u201d: {weakest['issues'][0]['message']}")
+    if not lines:
         return "Every check passed. Keep your resume up to date as you add new work."
-    return "\n".join(f"- {c['suggestion']}" for c in failed[:limit])
+    return "\n".join(lines)
 
 
 # --- Resume Quality checks ---------------------------------------------------
@@ -134,8 +132,9 @@ def _bullet_lines(verified: dict) -> list[str]:
     return lines
 
 
-def quality_checks(verified: dict, parsed: dict, weights: dict) -> list[Check]:
+def quality_checks(verified: dict, parsed: dict, weights: dict, points: dict | None = None) -> list[Check]:
     w, limits = weights["quality"], weights["limits"]
+    points = points or review_points(verified)
     contact = verified.get("contact", {})
     skills = verified.get("skills", [])
     projects = verified.get("projects", [])
@@ -191,8 +190,9 @@ def quality_checks(verified: dict, parsed: dict, weights: dict) -> list[Check]:
                         f"{len(experience)} entr{'y' if len(experience) == 1 else 'ies'}",
                         None if experience else "Add any internship, training, freelance or volunteer work."))
 
-    # Bullet points that start with an action verb ("Built", "Led").
-    starts = [ln for ln in lines if re.sub(r"[^a-z]", "", ln.split()[0].lower()) in ACTION_VERBS] if lines else []
+    # Bullet points that start with an action verb ("Built", "Led"), also after a label
+    # such as "Hult Prize Runner-Up: Developed ...".
+    starts = [ln for ln in lines if opening_verb(ln)]
     share = len(starts) / len(lines) if lines else 0.0
     target = limits["action_verb_share"]
     checks.append(Check("action_verbs", "Points start with action verbs", w["action_verbs"], _ratio(share, target),
@@ -205,6 +205,35 @@ def quality_checks(verified: dict, parsed: dict, weights: dict) -> list[Check]:
     checks.append(Check("quantified_results", "Results with numbers", w["quantified_results"], _ratio(len(with_numbers), want),
                         f"{len(with_numbers)} point(s) contain a number",
                         None if len(with_numbers) >= want else "Show impact with numbers: users, accuracy, time saved, rank."))
+
+    # How strong the bullet points are, one by one (see bullets.py).
+    summary = points["summary"]
+    if w.get("bullet_strength", 0):
+        weak = [p for p in points["points"] if p["verdict"] == "weak"]
+        # An average of 85 or more with no weak point is full marks.
+        value = min(1.0, summary["average"] / 85) if summary["total"] else 0.0
+        if weak:
+            value = min(value, 0.95)
+        if value >= 0.999:
+            suggestion = None
+        elif not summary["total"]:
+            suggestion = "Add bullet points under each project and internship: what you built, how, and the result."
+        elif weak:
+            suggestion = f"Rewrite your {len(weak)} weakest point(s): see the line-by-line feedback for each one."
+        else:
+            suggestion = "Sharpen your points with numbers and results: see the line-by-line feedback."
+        checks.append(Check("bullet_strength", "Bullet point strength", w["bullet_strength"], value,
+                            f"Average {summary['average']:.0f}/100 over {summary['total']} points: {summary['strong']} strong, "
+                            f"{summary['good']} good, {summary['weak']} weak", suggestion))
+    if w.get("verb_variety", 0):
+        repeated = summary["repeated_verbs"]
+        checks.append(Check("verb_variety", "Varied opening verbs", w["verb_variety"],
+                            1.0 if not repeated else max(0.0, 1 - 0.34 * len(repeated)),
+                            "No verb starts more than two points" if not repeated
+                            else "Used 3+ times: " + ", ".join(repeated),
+                            None if not repeated else
+                            f"Vary your verbs: instead of repeating {repeated[0]}, try Engineered, Implemented, "
+                            "Designed, Automated or Delivered where they fit."))
 
     # Certifications or achievements.
     extra = len(verified.get("certifications", [])) + len(verified.get("achievements", []))
@@ -220,8 +249,9 @@ def quality_checks(verified: dict, parsed: dict, weights: dict) -> list[Check]:
                         None if value == 1 else (f"Your resume is short. Aim for {low} to {high} words." if words < low
                                                  else f"Your resume is long. Aim for {low} to {high} words.")))
 
-    # Resumes are written without "I" and "my".
+    # Resumes are written without "I" and "my" ("we" is fine in a summary but not in points).
     text = " ".join([verified.get("summary") or ""] + lines)
+    text = re.sub(r"\b(we|our)\b", "", text, flags=re.IGNORECASE)
     count = len(FIRST_PERSON.findall(text))
     checks.append(Check("no_first_person", "No first-person words (I, my)", w["no_first_person"],
                         1.0 if count == 0 else max(0.0, 1 - count / 5), f"{count} found",
@@ -286,6 +316,35 @@ def ats_checks(verified: dict, parsed: dict, weights: dict) -> list[Check]:
     checks.append(Check("page_count", "Length in pages", w["page_count"], 1.0 if pages <= max_pages else 0.5,
                         f"{pages} page(s)", None if pages <= max_pages else f"Keep it to {max_pages} pages or fewer."))
 
+    # Formatting: readable body text size.
+    if w.get("font_size", 0):
+        size = layout.get("body_font_size") or 0
+        ok = 9.5 <= size <= 12.5
+        checks.append(Check("font_size", "Readable font size", w["font_size"], 1.0 if ok or not size else 0.5,
+                            f"Body text is {size:g} pt" if size else "Font size not known",
+                            None if ok or not size else
+                            ("Body text below 9.5 pt is hard to read; use 10 to 11.5 pt." if size < 9.5
+                             else "Body text above 12.5 pt wastes space; use 10 to 11.5 pt.")))
+
+    # Formatting: one date style throughout ("May 2025 - Jul 2025", not mixed with "05/25 - 07/25").
+    if w.get("date_consistency", 0):
+        styles = _date_styles(parsed.get("raw_text") or "")
+        checks.append(Check("date_consistency", "Consistent date format", w["date_consistency"],
+                            1.0 if len(styles) <= 1 else 0.5,
+                            "Date styles: " + (", ".join(sorted(styles)) if styles else "no date ranges found"),
+                            None if len(styles) <= 1 else
+                            "Write every date the same way, e.g. \u201cJun 2024 \u2013 Aug 2024\u201d everywhere."))
+
+    # Every internship or job says when it happened.
+    if w.get("experience_dates", 0):
+        jobs = verified.get("experience", [])
+        dated = [e for e in jobs if e.get("start_date")]
+        checks.append(Check("experience_dates", "Dates on every internship or job", w["experience_dates"],
+                            1.0 if not jobs else len(dated) / len(jobs),
+                            f"{len(dated)} of {len(jobs)} entries have dates" if jobs else "No experience entries",
+                            None if len(dated) == len(jobs) else
+                            "Add start and end dates (e.g. \u201cMay 2025 \u2013 Jul 2025\u201d) to every entry."))
+
     # Known skill keywords that a keyword search would find.
     known = [s for s in verified.get("skills", []) if category_of(s)]
     want = limits["skills_keywords"]
@@ -293,3 +352,29 @@ def ats_checks(verified: dict, parsed: dict, weights: dict) -> list[Check]:
                         f"{len(known)} standard skill names",
                         None if len(known) >= want else "Name skills the standard way (e.g. 'JavaScript', 'PostgreSQL') in a Skills section."))
     return checks
+
+
+_FULL_MONTHS = {"january", "february", "march", "april", "june", "july", "august", "september", "october",
+                "november", "december"}
+
+
+def _date_styles(text: str) -> set[str]:
+    """The kinds of date written in the resume's date ranges: 'Mon YYYY', 'Month YYYY', 'MM/YY', ..."""
+    styles = set()
+    for match in DATE_RANGE.finditer(text):
+        start = match.group(1).strip()
+        if re.fullmatch(r"\d{4}", start):
+            continue  # year-only ranges ("2022 - 2026") are normal for education next to any style
+        if month := re.match(r"[A-Za-z]+", start):
+            name = month.group(0).lower()
+            if re.search(r"['\u2019`]\s?\d{2}$", start):
+                styles.add("Mon 'YY")
+            elif name in _FULL_MONTHS:
+                styles.add("Month YYYY")
+            elif name != "may":  # "May" is both the short and the full name
+                styles.add("Mon YYYY")
+        elif re.fullmatch(r"\d{1,2}[/-]\d{2}", start):
+            styles.add("MM/YY")
+        elif re.fullmatch(r"\d{1,2}[/-]\d{4}", start):
+            styles.add("MM/YYYY")
+    return styles

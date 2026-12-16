@@ -258,6 +258,25 @@ export interface ScoreCheck {
   suggestion: string | null;
 }
 
+/** Feedback on one bullet point (backend/app/resume/bullets.py). */
+export interface BulletFeedback {
+  text: string;
+  where: string; // e.g. "Project: Gitlytics" or "Summer Intern at Ericsson"
+  score: number; // 0 to 100
+  verdict: "strong" | "good" | "weak";
+  issues: { id: string; message: string }[];
+  strengths: string[];
+}
+
+export interface BulletSummary {
+  total: number;
+  strong: number;
+  good: number;
+  weak: number;
+  average: number;
+  repeated_verbs: string[];
+}
+
 export interface ResumeAnalysis {
   analysis_id: number;
   quality_score: string | null;
@@ -265,6 +284,8 @@ export interface ResumeAnalysis {
   feedback_text: string | null;
   quality_checks: ScoreCheck[];
   ats_checks: ScoreCheck[];
+  bullet_feedback: BulletFeedback[];
+  bullet_summary: BulletSummary;
   disclaimer: string;
   created_at: string;
 }
@@ -293,5 +314,9 @@ export interface VerifyResult {
     certifications_added: number;
     achievements_added: number;
     filled_in: string[];
+    skills_removed: number;
+    projects_removed: number;
+    experiences_removed: number;
+    certifications_removed: number;
   };
 }
